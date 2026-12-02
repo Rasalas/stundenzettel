@@ -43,19 +43,15 @@ Vorhandene Zettel werden nur nach Rückfrage überschrieben, weil sie schon unte
 
 ## Eigene Excel-Vorlage
 
-Ist in den Einstellungen eine Excel-Vorlage gewählt, entsteht zu jedem PDF zusätzlich eine `.xlsx`. Die Vorlage braucht diesen Zellaufbau, den auch die verbreitete DATEV-Vorlage „Dokumentation der täglichen Arbeitszeit“ hat (die hier nicht mitgeliefert wird):
+Ist in den Einstellungen eine Excel-Vorlage gewählt, entsteht zu jedem PDF zusätzlich eine `.xlsx`. Beim Auswählen schlägt das Programm anhand der Beschriftungen in der Vorlage vor, welche Zellen befüllt werden („Name“, „Beginn“, „Ende“, „Dauer“, „Bemerkung“, „Summe“ …). Die Zuordnung lässt sich prüfen, ändern und mit einem Testzettel ausprobieren. Leere Felder bleiben unbefüllt.
 
-| Zelle | Inhalt |
+| Feld | Angabe |
 |---|---|
-| `E3` | Firma |
-| `E5` | Name |
-| `E7` | Personalnummer |
-| `H7` | Monat (Datum des Monatsersten) |
-| Zeilen 11–41 | ein Tag je Zeile: `B` Tag, `C` Beginn, `E` Ende, `F` Dauer, `G` Kürzel, `H` Bemerkung |
-| `F43` | Summe |
-| `B44` | Hinweis zur Unterschrift |
+| Firma, Name, Personalnummer, Monat | je eine Zelle; der Monat erhält das Datum des Monatsersten |
+| Tage | erste Zeile und je eine Spalte für Tag, Beginn, Ende, Dauer, Kürzel, Bemerkung; 31 Zeilen ab der ersten |
+| Summe, Hinweis zur Unterschrift | je eine Zelle |
 
-Formeln in diesen Zellen werden durch feste Werte ersetzt, damit der Zettel auch in Vorschauen und beim Drucken stimmt.
+Die verbreitete DATEV-Vorlage „Dokumentation der täglichen Arbeitszeit“ (hier nicht mitgeliefert) wird vollständig erkannt; ihr Aufbau lässt sich im Dialog auch per Knopf einsetzen. Formeln in den befüllten Zellen werden durch feste Werte ersetzt, damit der Zettel auch in Vorschauen und beim Drucken stimmt.
 
 ## Updates
 

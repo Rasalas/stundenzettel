@@ -74,21 +74,21 @@ func TestBuildPDF(t *testing.T) {
 func TestWriteSheetsKeepsExisting(t *testing.T) {
 	app := &App{dataDir: t.TempDir()}
 	req := []SheetRequest{testRequest()}
-	res, err := app.WriteSheets(req, "", "", false)
+	res, err := app.WriteSheets(req, WriteOptions{}, false)
 	if err != nil || len(res.Written) != 1 {
 		t.Fatalf("first write: %+v %v", res, err)
 	}
 	path := filepath.Join(app.dataDir, "Zettel", "2027", "2027-03 Erika Muster.pdf")
 	os.WriteFile(path, []byte("unterschrieben"), 0o644)
 
-	res, err = app.WriteSheets(req, "", "", false)
+	res, err = app.WriteSheets(req, WriteOptions{}, false)
 	if err != nil || len(res.Written) != 0 || len(res.Existing) != 1 {
 		t.Fatalf("second write: %+v %v", res, err)
 	}
 	if b, _ := os.ReadFile(path); string(b) != "unterschrieben" {
 		t.Fatal("existing file was overwritten")
 	}
-	if res, _ = app.WriteSheets(req, "", "", true); len(res.Written) != 1 {
+	if res, _ = app.WriteSheets(req, WriteOptions{}, true); len(res.Written) != 1 {
 		t.Fatalf("overwrite: %+v", res)
 	}
 }
@@ -96,7 +96,7 @@ func TestWriteSheetsKeepsExisting(t *testing.T) {
 func TestWriteSheetsCustomFolder(t *testing.T) {
 	app := &App{dataDir: t.TempDir()}
 	out := t.TempDir()
-	res, err := app.WriteSheets([]SheetRequest{testRequest()}, out, "", false)
+	res, err := app.WriteSheets([]SheetRequest{testRequest()}, WriteOptions{OutputDir: out}, false)
 	if err != nil || res.Folder != filepath.Join(out, "2027") {
 		t.Fatalf("%+v %v", res, err)
 	}

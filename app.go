@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+	"time"
 
 	wruntime "github.com/wailsapp/wails/v2/pkg/runtime"
 )
@@ -131,20 +132,39 @@ type WriteResult struct {
 
 func (a *App) DefaultOutputDir() string { return filepath.Join(a.dataDir, "Zettel") }
 
-// WriteSheets speichert die Zettel als PDF unter <outputDir>\<Jahr>\ ("" = Standardordner),
+// WriteOptions kommen aus den Einstellungen der Oberfläche.
+type WriteOptions struct {
+	OutputDir    string       `json:"outputDir"`    // "" = Standardordner
+	TemplatePath string       `json:"templatePath"` // "" = nur PDF
+	TemplateMap  *TemplateMap `json:"templateMap"`  // nil = DATEV-Aufbau
+}
+
+func (o WriteOptions) templateMap() TemplateMap {
+	if o.TemplateMap != nil {
+		return *o.TemplateMap
+	}
+	return DATEVTemplateMap()
+}
+
+// WriteSheets speichert die Zettel als PDF unter <OutputDir>\<Jahr>\,
 // mit eigener Excel-Vorlage zusätzlich als .xlsx. Vorhandene Dateien bleiben ohne overwrite unangetastet.
-func (a *App) WriteSheets(sheets []SheetRequest, outputDir, templatePath string, overwrite bool) (WriteResult, error) {
+func (a *App) WriteSheets(sheets []SheetRequest, opts WriteOptions, overwrite bool) (WriteResult, error) {
 	res := WriteResult{Written: []string{}, Existing: []string{}}
+	outputDir := opts.OutputDir
 	if outputDir == "" {
 		outputDir = a.DefaultOutputDir()
 	}
 	builders := map[string]func(SheetRequest) ([]byte, error){".pdf": BuildPDF}
-	if templatePath != "" {
-		tmpl, err := os.ReadFile(templatePath)
+	if opts.TemplatePath != "" {
+		tmpl, err := os.ReadFile(opts.TemplatePath)
 		if err != nil {
 			return res, fmt.Errorf("Excel-Vorlage nicht lesbar: %w", err)
 		}
-		builders[".xlsx"] = func(s SheetRequest) ([]byte, error) { return BuildSheet(tmpl, s) }
+		m := opts.templateMap()
+		if err := m.Validate(); err != nil {
+			return res, fmt.Errorf("Zuordnung der Excel-Vorlage: %w", err)
+		}
+		builders[".xlsx"] = func(s SheetRequest) ([]byte, error) { return BuildSheet(tmpl, m, s) }
 	}
 	for _, s := range sheets {
 		dir := filepath.Join(outputDir, fmt.Sprint(s.Year))
@@ -175,22 +195,54 @@ func (a *App) WriteSheets(sheets []SheetRequest, outputDir, templatePath string,
 	return res, nil
 }
 
-// ChooseTemplate lässt eine eigene Excel-Vorlage wählen und prüft, ob sie sich füllen lässt.
-func (a *App) ChooseTemplate() (string, error) {
+type TemplateChoice struct {
+	Path string      `json:"path"`
+	Map  TemplateMap `json:"map"` // erkannter Vorschlag
+}
+
+// ChooseTemplate lässt eine Excel-Vorlage wählen und schlägt eine Zuordnung vor.
+func (a *App) ChooseTemplate() (*TemplateChoice, error) {
 	path, err := wruntime.OpenFileDialog(a.ctx, wruntime.OpenDialogOptions{
 		Title: "Excel-Vorlage wählen", Filters: []wruntime.FileFilter{{DisplayName: "Excel-Vorlage (*.xlsx)", Pattern: "*.xlsx"}},
 	})
 	if err != nil || path == "" {
-		return "", err
+		return nil, err
 	}
 	b, err := os.ReadFile(path)
 	if err != nil {
-		return "", err
+		return nil, err
 	}
-	if _, err := BuildSheet(b, SheetRequest{Name: "Test", Year: 2000, Month: 1}); err != nil {
-		return "", fmt.Errorf("Die Vorlage lässt sich nicht füllen: %w", err)
+	m, err := DetectTemplateMap(b)
+	if err != nil {
+		return nil, fmt.Errorf("Die Datei lässt sich nicht als Excel-Vorlage öffnen: %w", err)
 	}
-	return path, nil
+	return &TemplateChoice{Path: path, Map: m}, nil
+}
+
+// TestTemplate füllt die Vorlage mit Beispielwerten und öffnet das Ergebnis.
+func (a *App) TestTemplate(path string, m TemplateMap) error {
+	b, err := os.ReadFile(path)
+	if err != nil {
+		return fmt.Errorf("Excel-Vorlage nicht lesbar: %w", err)
+	}
+	data, err := BuildSheet(b, m, sampleRequest())
+	if err != nil {
+		return err
+	}
+	out := filepath.Join(os.TempDir(), "Stundenzettel-Testzettel.xlsx")
+	if err := os.WriteFile(out, data, 0o644); err != nil {
+		return err
+	}
+	return openPath(out)
+}
+
+func sampleRequest() SheetRequest {
+	now := time.Now()
+	start, end := 9*60, 11*60+30
+	return SheetRequest{
+		Company: "Beispiel GmbH", Name: "Erika Muster", PersNr: "123", Year: now.Year(), Month: int(now.Month()),
+		Days: []SheetDay{{Day: 1, Start: &start, End: &end, Note: "Beispiel-Bemerkung"}, {Day: 2, Code: "K"}},
+	}
 }
 
 // ChooseFolder lässt einen Ordner wählen; "" bei Abbruch.
@@ -208,6 +260,11 @@ func (a *App) OpenFolder(path string) error {
 	if err := os.MkdirAll(path, 0o755); err != nil {
 		return err
 	}
+	return openPath(path)
+}
+
+// openPath öffnet Ordner oder Datei mit dem Standardprogramm des Systems.
+func openPath(path string) error {
 	switch runtime.GOOS {
 	case "windows":
 		return exec.Command("explorer", path).Start()

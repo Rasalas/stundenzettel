@@ -6,7 +6,7 @@ export function CheckUpdate():Promise<main.UpdateInfo>;
 
 export function ChooseFolder(arg1:string):Promise<string>;
 
-export function ChooseTemplate():Promise<string>;
+export function ChooseTemplate():Promise<main.TemplateChoice>;
 
 export function DataDir():Promise<string>;
 
@@ -28,6 +28,8 @@ export function OpenFolder(arg1:string):Promise<void>;
 
 export function SaveSettings(arg1:string):Promise<string>;
 
+export function TestTemplate(arg1:string,arg2:main.TemplateMap):Promise<void>;
+
 export function Version():Promise<string>;
 
-export function WriteSheets(arg1:Array<main.SheetRequest>,arg2:string,arg3:string,arg4:boolean):Promise<main.WriteResult>;
+export function WriteSheets(arg1:Array<main.SheetRequest>,arg2:main.WriteOptions,arg3:boolean):Promise<main.WriteResult>;

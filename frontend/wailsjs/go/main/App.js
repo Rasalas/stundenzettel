@@ -54,10 +54,14 @@ export function SaveSettings(arg1) {
   return window['go']['main']['App']['SaveSettings'](arg1);
 }
 
+export function TestTemplate(arg1, arg2) {
+  return window['go']['main']['App']['TestTemplate'](arg1, arg2);
+}
+
 export function Version() {
   return window['go']['main']['App']['Version']();
 }
 
-export function WriteSheets(arg1, arg2, arg3, arg4) {
-  return window['go']['main']['App']['WriteSheets'](arg1, arg2, arg3, arg4);
+export function WriteSheets(arg1, arg2, arg3) {
+  return window['go']['main']['App']['WriteSheets'](arg1, arg2, arg3);
 }

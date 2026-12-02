@@ -232,6 +232,12 @@ dialog::backdrop { background: rgba(15,25,28,.4); }
 #howto-dialog ol { margin: 0 0 8px; padding-left: 20px; }
 #howto-dialog li + li { margin-top: 4px; }
 .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0 16px; }
+.grid4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0 12px; }
+.grid4 input { text-transform: uppercase; font-family: "Cascadia Mono", Consolas, ui-monospace, monospace; font-size: 14px; }
+.grid4 input::placeholder { text-transform: none; font-family: inherit; }
+#map-status.error { color: var(--danger); }
+#map-dialog { width: min(680px, calc(100vw - 32px)); }
+.dialog-foot button { white-space: nowrap; }
 fieldset { border: 0; margin: 0 0 16px; padding: 0; }
 legend { font-size: 13px; color: var(--muted); margin-bottom: 6px; padding: 0; }
 .radio { display: flex; gap: 8px; align-items: center; color: var(--text); font-size: 14px; margin: 0 0 6px; cursor: pointer; }
@@ -255,6 +261,7 @@ legend { font-size: 13px; color: var(--muted); margin-bottom: 6px; padding: 0; }
   main { padding: 0 16px 24px; }
   .page-top { margin: 0 -16px 12px; padding: 16px 16px 10px; }
   .grid2 { grid-template-columns: 1fr; }
+  .grid4 { grid-template-columns: 1fr 1fr; }
   .facts { grid-template-columns: 1fr; gap: 2px; }
   .facts dd { margin-bottom: 8px; }
   .selbar { left: 50%; max-width: calc(100vw - 32px); }
@@ -416,6 +423,30 @@ legend { font-size: 13px; color: var(--muted); margin-bottom: 6px; padding: 0; }
   </form>
 </dialog>
 
+<!-- Zuordnung einer Excel-Vorlage -->
+<dialog id="map-dialog" aria-labelledby="map-title">
+  <form id="map-form" novalidate>
+    <div class="dialog-head">
+      <h2 id="map-title">Zuordnung der Excel-Vorlage</h2>
+      <button type="button" class="icon" data-close aria-label="Schließen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
+    </div>
+    <div class="dialog-body">
+      <p class="small"><span class="path" id="map-path"></span></p>
+      <p class="muted small" id="map-intro"></p>
+      <fieldset><legend>Kopf: Zellen</legend><div class="grid4" data-group="head"></div></fieldset>
+      <fieldset><legend>Tage: erste Zeile und Spalten, 31 Zeilen ab der ersten</legend><div class="grid4" data-group="days"></div></fieldset>
+      <fieldset><legend>Unten: Zellen</legend><div class="grid4" data-group="foot"></div></fieldset>
+      <p class="small" id="map-status" role="status"></p>
+    </div>
+    <div class="dialog-foot">
+      <button type="button" class="link left" id="map-datev">DATEV-Aufbau einsetzen</button>
+      <button type="button" id="map-test">Testzettel öffnen</button>
+      <button type="button" data-close>Abbrechen</button>
+      <button type="submit" class="primary">Speichern</button>
+    </div>
+  </form>
+</dialog>
+
 <dialog id="confirm-dialog" class="compact" aria-labelledby="confirm-title">
   <div class="dialog-head">
     <h2 id="confirm-title"></h2>
@@ -481,7 +512,7 @@ function fromLabel(from) {
 }
 
 let api = null;
-const DEFAULT_SETTINGS = { version: 2, company: "", outputDir: "", templatePath: "", updateCheck: true, people: [], entries: {} };
+const DEFAULT_SETTINGS = { version: 2, company: "", outputDir: "", templatePath: "", templateMap: null, updateCheck: true, people: [], entries: {} };
 let settings = structuredClone(DEFAULT_SETTINGS);
 let appVersion = "dev";
 const today = new Date();
@@ -805,9 +836,9 @@ function pageEinstellungen() {
       <div class="section-head"><h2 id="h-vorlage">Excel-Vorlage</h2></div>
       <div class="setting">
         <div>${settings.templatePath ? `<div class="path">${esc(settings.templatePath)}</div><div class="muted small">Zu jedem PDF entsteht zusätzlich eine Excel-Datei aus dieser Vorlage.</div>`
-          : `<div>Keine, die Zettel entstehen als PDF.</div><div class="muted small">Optional: Mit einer eigenen Vorlage im Aufbau der DATEV-Vorlage entsteht zusätzlich eine Excel-Datei.</div>`}</div>
+          : `<div>Keine, die Zettel entstehen als PDF.</div><div class="muted small">Optional: Mit einer eigenen Excel-Vorlage entsteht zusätzlich eine Excel-Datei. Welche Zellen befüllt werden, legst du beim Auswählen fest.</div>`}</div>
         <div class="actions">
-          ${settings.templatePath ? '<button class="link" type="button" data-action="reset-template">Entfernen</button>' : ""}
+          ${settings.templatePath ? '<button class="link" type="button" data-action="reset-template">Entfernen</button><button type="button" data-action="edit-template-map">Zuordnung bearbeiten</button>' : ""}
           <button type="button" data-action="choose-template">${settings.templatePath ? "Andere wählen" : "Vorlage wählen"}</button>
         </div>
       </div>
@@ -964,7 +995,8 @@ $("#page").addEventListener("click", async (e) => {
     "reset-folder": async () => { if (await persist(() => { settings.outputDir = ""; })) render(); },
     "check-update": () => checkUpdate({ quiet: false }),
     "choose-template": chooseTemplate,
-    "reset-template": async () => { if (await persist(() => { settings.templatePath = ""; })) { render(); toast("Nur noch PDF."); } },
+    "reset-template": async () => { if (await persist(() => { settings.templatePath = ""; settings.templateMap = null; })) { render(); toast("Nur noch PDF."); } },
+    "edit-template-map": () => openMapDialog(settings.templatePath, settings.templateMap || DATEV_MAP, false),
   })[action]?.();
 });
 
@@ -997,8 +1029,8 @@ $("#page").addEventListener("submit", async (e) => {
 });
 async function chooseTemplate() {
   try {
-    const path = await api.ChooseTemplate();
-    if (path && (await persist(() => { settings.templatePath = path; }))) { render(); toast("Zusätzlich zum PDF entsteht jetzt eine Excel-Datei."); }
+    const choice = await api.ChooseTemplate();
+    if (choice) openMapDialog(choice.path, choice.map, true);
   } catch (e) { toast(`${e}`, { error: true }); }
 }
 async function checkUpdate({ quiet }) {
@@ -1071,7 +1103,8 @@ async function saveSheets(list, months, label, button) {
   if (!requests.length) return toast("In diesem Zeitraum gibt es keine Arbeitstage.", { error: true });
   button.disabled = true;
   try {
-    let res = await api.WriteSheets(requests, settings.outputDir, settings.templatePath, false);
+    const opts = { outputDir: settings.outputDir, templatePath: settings.templatePath, templateMap: settings.templateMap };
+    let res = await api.WriteSheets(requests, opts, false);
     if (res.existing.length) {
       const n = res.existing.length;
       const overwrite = await confirmDialog({
@@ -1079,7 +1112,7 @@ async function saveSheets(list, months, label, button) {
         text: `Für ${label} liegen schon Zettel im Ordner (${res.existing.slice(0, 3).join(", ")}${n > 3 ? " …" : ""}). Mit dem aktuellen Stand überschreiben?`,
         yes: "Überschreiben", no: "Behalten", danger: true,
       });
-      if (overwrite) res = await api.WriteSheets(requests, settings.outputDir, settings.templatePath, true);
+      if (overwrite) res = await api.WriteSheets(requests, opts, true);
     }
     const written = res.written.length;
     toast(written ? `${written} Zettel gespeichert.` : "Keine Zettel geändert.", { folder: res.folder });
@@ -1547,6 +1580,89 @@ $("#selbar").addEventListener("click", async (e) => {
   if (!(await setEntries(pid, changes))) return;
   render();
   toast(kind === "reset" ? `${rows.length} Tage auf den Plan zurückgesetzt.` : `${rows.length} Tage als ${AZ.CODES[kind]} eingetragen.`);
+});
+
+// --- Zuordnung einer Excel-Vorlage --------------------------------------------
+const DATEV_MAP = { company: "E3", name: "E5", persNr: "E7", month: "H7", firstRow: 11, day: "B", start: "C", end: "E", duration: "F", code: "G", remark: "H", sum: "F43", note: "B44" };
+const MAP_FIELDS = [
+  ["head", "company", "Firma", "cell"], ["head", "name", "Name", "cell"], ["head", "persNr", "Personalnummer", "cell"], ["head", "month", "Monat", "cell"],
+  ["days", "firstRow", "Erste Zeile", "row"], ["days", "day", "Tag", "col"], ["days", "start", "Beginn", "col"], ["days", "end", "Ende", "col"],
+  ["days", "duration", "Dauer", "col"], ["days", "code", "Kürzel", "col"], ["days", "remark", "Bemerkung", "col"],
+  ["foot", "sum", "Summe", "cell"], ["foot", "note", "Hinweis", "cell"],
+];
+const mForm = $("#map-form");
+const MF = mForm.elements;
+let mPath = "";
+const mDialog = formDialog($("#map-dialog"), mForm, () => MF.company);
+for (const [group, key, label, kind] of MAP_FIELDS) {
+  const placeholder = { cell: "z. B. E5", col: "z. B. C", row: "z. B. 11" }[kind];
+  mForm.querySelector(`[data-group="${group}"]`).insertAdjacentHTML("beforeend", `
+    <div class="field"><label for="m-${key}">${label}</label>
+      <input id="m-${key}" name="${key}" ${kind === "row" ? 'type="number" min="1" step="1" inputmode="numeric"' : 'autocomplete="off" spellcheck="false"'} placeholder="${placeholder}"></div>`);
+}
+function fillMap(m) {
+  for (const [, key] of MAP_FIELDS) MF[key].value = m[key] ? String(m[key]) : "";
+}
+function readMap() {
+  const m = {};
+  for (const [, key, , kind] of MAP_FIELDS) {
+    const v = MF[key].value.trim();
+    m[key] = kind === "row" ? (Number(v) || 0) : v.toUpperCase();
+  }
+  return m;
+}
+function validateMap(m) {
+  const errors = [];
+  for (const [, key, label, kind] of MAP_FIELDS) {
+    const v = m[key];
+    if (!v) continue;
+    if (kind === "cell" && !/^[A-Z]{1,3}[1-9]\d*$/.test(v)) errors.push([MF[key], `${label}: eine Zelle wie E5 eintragen oder leer lassen.`]);
+    if (kind === "col" && !/^[A-Z]{1,3}$/.test(v)) errors.push([MF[key], `${label}: eine Spalte wie C eintragen oder leer lassen.`]);
+  }
+  const anyCol = MAP_FIELDS.some(([, key, , kind]) => kind === "col" && m[key]);
+  if (anyCol && !(m.firstRow >= 1)) errors.push([MF.firstRow, "Erste Zeile der Tage eintragen."]);
+  return errors;
+}
+function mapStatus(text, error = false) {
+  const el = $("#map-status");
+  el.textContent = text;
+  el.classList.toggle("error", error);
+}
+// isNew: gerade gewählte Vorlage mit erkanntem Vorschlag
+function openMapDialog(path, map, isNew) {
+  mPath = path;
+  mForm.reset();
+  clearErrors(mForm);
+  mapStatus("");
+  $("#map-path").textContent = path;
+  const found = MAP_FIELDS.filter(([, key]) => map[key]).length;
+  $("#map-intro").textContent = isNew
+    ? (found ? `Aus den Beschriftungen der Vorlage erkannt (${found} von ${MAP_FIELDS.length} Feldern). Bitte prüfen; leere Felder werden nicht befüllt.`
+      : "In der Vorlage wurden keine bekannten Beschriftungen gefunden. Trage die Zellen ein oder setze den DATEV-Aufbau ein.")
+    : "Leere Felder werden nicht befüllt.";
+  fillMap(map);
+  mDialog.open();
+}
+$("#map-datev").addEventListener("click", () => { fillMap(DATEV_MAP); clearErrors(mForm); mapStatus("DATEV-Aufbau eingesetzt."); });
+$("#map-test").addEventListener("click", async () => {
+  clearErrors(mForm);
+  const m = readMap();
+  const errors = validateMap(m);
+  if (errors.length) return showErrors(errors);
+  mapStatus("Testzettel wird erzeugt …");
+  try { await api.TestTemplate(mPath, m); mapStatus("Testzettel geöffnet. Er ist mit Beispielwerten gefüllt."); }
+  catch (e) { mapStatus(`Testzettel fehlgeschlagen: ${e}`, true); }
+});
+mForm.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  clearErrors(mForm);
+  const m = readMap();
+  const errors = validateMap(m);
+  if (errors.length) return showErrors(errors);
+  if (!(await persist(() => { settings.templatePath = mPath; settings.templateMap = m; }))) return;
+  mDialog.close();
+  render();
+  toast("Zusätzlich zum PDF entsteht jetzt eine Excel-Datei aus der Vorlage.");
 });
 
 // --- Start -------------------------------------------------------------------

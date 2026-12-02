@@ -20,6 +20,7 @@ type State struct {
 	Company      string                                 `json:"company"`
 	OutputDir    string                                 `json:"outputDir"`
 	TemplatePath string                                 `json:"templatePath"`
+	TemplateMap  *TemplateMap                           `json:"templateMap"`
 	UpdateCheck  bool                                   `json:"updateCheck"`
 	People       []Person                               `json:"people"`
 	Entries      map[string]map[string]map[string]Entry `json:"entries"` // Person → "2027-01" → Tag → Eintrag
@@ -136,6 +137,13 @@ func (s *Store) Load() (State, error) {
 			st.OutputDir = v
 		case "templatePath":
 			st.TemplatePath = v
+		case "templateMap":
+			if v != "" {
+				var m TemplateMap
+				if json.Unmarshal([]byte(v), &m) == nil {
+					st.TemplateMap = &m
+				}
+			}
 		case "updateCheck":
 			st.UpdateCheck = v == "1"
 		}
@@ -263,7 +271,12 @@ func (s *Store) Save(st State) (err error) {
 	if st.UpdateCheck {
 		updateCheck = "1"
 	}
-	for k, v := range map[string]string{"company": st.Company, "outputDir": st.OutputDir, "templatePath": st.TemplatePath, "updateCheck": updateCheck} {
+	templateMap := ""
+	if st.TemplateMap != nil {
+		b, _ := json.Marshal(st.TemplateMap)
+		templateMap = string(b)
+	}
+	for k, v := range map[string]string{"company": st.Company, "outputDir": st.OutputDir, "templatePath": st.TemplatePath, "templateMap": templateMap, "updateCheck": updateCheck} {
 		if _, err = tx.Exec(`INSERT INTO meta(key, value) VALUES(?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value`, k, v); err != nil {
 			return err
 		}

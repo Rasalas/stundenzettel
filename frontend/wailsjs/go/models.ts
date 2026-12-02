@@ -114,6 +114,75 @@ export namespace main {
 		    return a;
 		}
 	}
+	export class TemplateMap {
+	    company: string;
+	    name: string;
+	    persNr: string;
+	    month: string;
+	    firstRow: number;
+	    day: string;
+	    start: string;
+	    end: string;
+	    duration: string;
+	    code: string;
+	    remark: string;
+	    sum: string;
+	    note: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new TemplateMap(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.company = source["company"];
+	        this.name = source["name"];
+	        this.persNr = source["persNr"];
+	        this.month = source["month"];
+	        this.firstRow = source["firstRow"];
+	        this.day = source["day"];
+	        this.start = source["start"];
+	        this.end = source["end"];
+	        this.duration = source["duration"];
+	        this.code = source["code"];
+	        this.remark = source["remark"];
+	        this.sum = source["sum"];
+	        this.note = source["note"];
+	    }
+	}
+	export class TemplateChoice {
+	    path: string;
+	    map: TemplateMap;
+	
+	    static createFrom(source: any = {}) {
+	        return new TemplateChoice(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.path = source["path"];
+	        this.map = this.convertValues(source["map"], TemplateMap);
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
+	
 	export class UpdateInfo {
 	    current: string;
 	    latest: string;
@@ -133,6 +202,40 @@ export namespace main {
 	        this.url = source["url"];
 	        this.canInstall = source["canInstall"];
 	    }
+	}
+	export class WriteOptions {
+	    outputDir: string;
+	    templatePath: string;
+	    templateMap?: TemplateMap;
+	
+	    static createFrom(source: any = {}) {
+	        return new WriteOptions(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.outputDir = source["outputDir"];
+	        this.templatePath = source["templatePath"];
+	        this.templateMap = this.convertValues(source["templateMap"], TemplateMap);
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
 	}
 	export class WriteResult {
 	    folder: string;
