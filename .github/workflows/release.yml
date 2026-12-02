@@ -1,0 +1,40 @@
+# Baut bei einem Versions-Tag (v1.2.3) die Windows-Programmdatei, signiert sie für die
+# Selbstaktualisierung und legt ein GitHub-Release an.
+name: Release
+
+on:
+  push:
+    tags: ["v*.*.*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    # Geschützte Umgebung: das Signier-Secret ist nur nach Freigabe erreichbar.
+    environment: release
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Tests
+        run: |
+          go test ./...
+          node --test frontend/core.test.cjs
+      - name: Wails installieren
+        run: go install github.com/wailsapp/wails/v2/cmd/wails@v2.17.1
+      - name: Bauen
+        run: wails build -platform windows/amd64 -clean -ldflags "-X main.version=${{ github.ref_name }}"
+      - name: Signieren
+        env:
+          UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
+        run: go run ./cmd/updatesign sign build/bin/Stundenzettel.exe
+      - name: Release anlegen
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "${{ github.ref_name }}" build/bin/Stundenzettel.exe build/bin/Stundenzettel.exe.sig --title "${{ github.ref_name }}" --generate-notes

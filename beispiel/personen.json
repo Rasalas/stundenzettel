@@ -1,0 +1,15 @@
+{
+  "version": 2,
+  "people": [
+    { "name": "Erika Muster", "persNr": "101", "periods": [
+      { "days": { "Mo": "09:00", "Fr": "09:00" }, "mode": "monat", "monthHours": 22, "step": 30, "wage": 15 }
+    ] },
+    { "name": "Hanna Beispiel", "persNr": "102", "periods": [
+      { "days": { "Di": "06:30", "Mi": "06:30", "Do": "06:30", "Sa": "08:00", "So": "08:00" }, "mode": "monat", "monthHours": 37, "step": 30, "wage": 15 },
+      { "from": "2027-04", "days": { "Di": "06:30", "Mi": "06:30", "Do": "06:30", "Sa": "08:00", "So": "08:00" }, "mode": "monat", "monthHours": 40, "step": 30, "wage": 15 }
+    ] },
+    { "name": "Lena Probe", "persNr": "103", "periods": [
+      { "days": { "Mo": { "start": "09:00", "end": "11:00" }, "Mi": { "start": "09:00", "end": "11:00" } }, "mode": "fest", "wage": 15 }
+    ] }
+  ]
+}

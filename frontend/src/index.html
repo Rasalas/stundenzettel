@@ -1,0 +1,1553 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stundenzettel</title>
+<style>
+/* Ruhiges Werkzeug: Weiß für Inhalt, Steingrau für Navigation, Petrol nur für Aktion und Auswahl.
+   Farbe sonst nur mit Bedeutung: die Abwesenheiten. */
+:root {
+  --bg: #ffffff; --sidebar: #f1f3f1; --surface: #ffffff; --raised: #ffffff;
+  --text: #1d272b; --muted: #5f6b70; --faint: #8a9599; --line: #e3e7e5; --line-strong: #c9d0cd;
+  --accent: #0e6964; --accent-hover: #0b5753; --accent-text: #ffffff; --accent-soft: #e3f1ef; --hover: #f4f6f5;
+  --warn: #8a4b00; --warn-soft: #fdf3e1; --danger: #b42318; --focus: #0e6964;
+  --k-bg: #fde7e9; --k-fg: #9f1d35; --u-bg: #e2f0fb; --u-fg: #0b5a8a; --f-bg: #fcf0d4; --f-fg: #8a5300;
+  --uu-bg: #eceff1; --uu-fg: #4b5a61; --s-bg: #efe9fb; --s-fg: #5b3a9c;
+  --shadow: 0 1px 2px rgba(20,30,35,.06), 0 8px 24px rgba(20,30,35,.12);
+  --radius: 8px;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #161a1c; --sidebar: #1c2124; --surface: #161a1c; --raised: #20262a;
+    --text: #e7ecea; --muted: #a3aeb2; --faint: #7d888c; --line: #2b3236; --line-strong: #3b4449;
+    --accent: #5cc0b8; --accent-hover: #74ccc5; --accent-text: #0b1f1e; --accent-soft: #183331; --hover: #1f2629;
+    --warn: #f0b35c; --warn-soft: #33291b; --danger: #f2877d; --focus: #5cc0b8;
+    --k-bg: #3a1d24; --k-fg: #f5a3b1; --u-bg: #15304a; --u-fg: #8ec8f0; --f-bg: #3a2d12; --f-fg: #f2c46b;
+    --uu-bg: #283034; --uu-fg: #b4c0c5; --s-bg: #2a2340; --s-fg: #c4b2f0;
+    --shadow: 0 1px 2px rgba(0,0,0,.3), 0 10px 28px rgba(0,0,0,.45);
+    color-scheme: dark;
+  }
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { height: 100%; }
+body {
+  margin: 0; background: var(--bg); color: var(--text);
+  font: 15px/1.5 "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, sans-serif;
+  font-variant-numeric: tabular-nums;
+  display: grid; grid-template-columns: 216px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr);
+  height: 100vh; overflow: hidden;
+}
+a { color: var(--accent); }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.muted { color: var(--muted); }
+.small { font-size: 13px; }
+p { margin: 0 0 8px; }
+h1, h2 { font-family: "Segoe UI Variable Display", "Segoe UI", system-ui, -apple-system, sans-serif; }
+h1 { font-size: 26px; line-height: 1.2; font-weight: 600; letter-spacing: -0.01em; margin: 0; }
+h1:focus { outline: none; }
+h2 { font-size: 17px; line-height: 1.3; font-weight: 600; margin: 0; }
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* Navigation */
+.sidebar { display: flex; flex-direction: column; overflow-y: auto; background: var(--sidebar); padding: 18px 10px 12px; }
+.brand { display: flex; align-items: center; gap: 10px; font-weight: 600; font-size: 15px; padding: 2px 10px 22px; }
+.brand svg { width: 22px; height: 22px; color: var(--accent); }
+.nav { display: flex; flex-direction: column; gap: 1px; }
+.nav a { display: flex; align-items: center; gap: 10px; padding: 7px 10px; border-radius: 6px; color: var(--text); text-decoration: none; position: relative; }
+.nav a:hover { background: color-mix(in srgb, var(--text) 5%, transparent); }
+.nav a[aria-current="page"] { background: var(--bg); font-weight: 600; box-shadow: 0 1px 2px rgba(20,30,35,.06); }
+.nav a[aria-current="page"]::before { content: ""; position: absolute; left: 0; top: 9px; bottom: 9px; width: 3px; border-radius: 2px; background: var(--accent); }
+.nav svg { width: 18px; height: 18px; flex-shrink: 0; color: var(--muted); }
+.nav a[aria-current="page"] svg { color: var(--accent); }
+.nav-bottom { margin-top: auto; }
+
+/* Seite */
+main { min-height: 0; overflow-y: auto; padding: 0 40px 24px; }
+main > * { max-width: 1080px; }
+.page-top {
+  position: sticky; top: 0; z-index: 2; max-width: none; background: var(--bg);
+  margin: 0 -40px 20px; padding: 22px 40px 14px; border-bottom: 1px solid transparent; transition: border-color .15s;
+}
+.page-top > * { max-width: 1080px; }
+.page-top.stuck { border-bottom-color: var(--line); }
+.back { display: inline-flex; align-items: center; gap: 2px; font-size: 14px; text-decoration: none; margin: 0 0 4px -4px; color: var(--muted); }
+.back:hover { color: var(--accent); }
+.back svg { width: 16px; height: 16px; }
+.page-head { display: flex; flex-wrap: wrap; gap: 12px 16px; align-items: center; justify-content: space-between; }
+.title-row { display: flex; align-items: center; gap: 2px; }
+.title-row button.icon { color: var(--faint); }
+.person-meta { font-size: 14px; color: var(--muted); margin-top: 2px; }
+section { margin-top: 40px; scroll-margin-top: 120px; }
+section:first-of-type { margin-top: 0; }
+.section-head { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+.subhead { font-size: 14px; font-weight: 600; margin: 20px 0 6px; }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+
+/* Controls */
+button {
+  font: inherit; font-size: 14px; font-weight: 500; border-radius: 6px; border: 1px solid var(--line-strong);
+  background: var(--raised); color: var(--text); padding: 6px 12px; cursor: pointer;
+  display: inline-flex; align-items: center; gap: 6px; min-height: 34px;
+}
+button:hover { background: var(--hover); }
+button.primary { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
+button.primary:hover { background: var(--accent-hover); border-color: var(--accent-hover); }
+button.primary.danger-fill { background: var(--danger); border-color: var(--danger); color: #fff; }
+button.link { border: 0; background: none; padding: 2px 4px; min-height: 0; color: var(--accent); font-weight: 500; }
+button.link:hover { text-decoration: underline; background: none; }
+button.link.danger { color: var(--danger); }
+button:disabled { opacity: .55; cursor: progress; }
+button.icon { width: 34px; padding: 0; justify-content: center; border-color: transparent; background: none; }
+button.icon:hover { background: var(--hover); }
+button svg { width: 16px; height: 16px; display: block; flex-shrink: 0; }
+.icon-inline { width: 16px; height: 16px; display: block; flex-shrink: 0; }
+
+label { font-size: 13px; color: var(--muted); display: block; margin-bottom: 4px; }
+input, select {
+  font: inherit; color: var(--text); background: var(--raised); border: 1px solid var(--line-strong);
+  border-radius: 6px; padding: 6px 10px; min-height: 34px; width: 100%;
+}
+input:focus-visible, select:focus-visible { outline: 2px solid var(--focus); outline-offset: 0; border-color: var(--focus); }
+input[aria-invalid="true"] { border-color: var(--danger); }
+.picker { display: flex; gap: 6px; }
+.picker select { width: auto; }
+.field { margin-bottom: 16px; }
+.field .error { color: var(--danger); font-size: 13px; margin-top: 4px; }
+.field .hint { color: var(--muted); font-size: 13px; margin-top: 4px; }
+
+/* Tabellen: flach auf der Fläche, Linien nur zwischen Zeilen */
+.table-wrap { position: relative; overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 14px; }
+th, td { padding: 8px 12px; text-align: left; border-bottom: 1px solid var(--line); white-space: nowrap; vertical-align: middle; }
+thead th { font-size: 13px; color: var(--muted); font-weight: 600; border-bottom: 1px solid var(--line-strong); background: var(--bg); }
+thead th a { color: inherit; text-decoration: none; }
+thead th a:hover { color: var(--accent); }
+tbody th { font-weight: 600; }
+tfoot td, tfoot th { border-top: 1px solid var(--line-strong); border-bottom: 0; font-weight: 600; background: var(--bg); }
+.num { text-align: right; }
+.sub { display: block; font-size: 12px; color: var(--muted); font-weight: 400; }
+tr.weekend > :first-child { color: var(--muted); }
+tr.selected > * { background: var(--accent-soft); }
+tr[data-href] { cursor: pointer; }
+tr[data-href]:hover > *, tr[data-day]:hover > * { background: var(--hover); }
+tbody th a, td a { color: var(--text); text-decoration: none; font-weight: 600; }
+tbody th a:hover, td a:hover { color: var(--accent); }
+td.wrap { white-space: normal; min-width: 160px; }
+.plan { color: var(--faint); }
+.empty { padding: 32px 0; color: var(--muted); margin: 0; }
+.empty p { margin-bottom: 12px; }
+
+/* Stehender Kopf und stehende Summe, relativ zum scrollenden Inhalt */
+.table-wrap.sticky { overflow: visible; }
+.table-wrap.sticky thead th { position: sticky; top: var(--top-h, 0px); z-index: 1; box-shadow: inset 0 -1px 0 var(--line-strong); border-bottom: 0; }
+.table-wrap.sticky tfoot > tr > * { position: sticky; bottom: -24px; /* = Innenabstand unten von main */ z-index: 1; box-shadow: inset 0 1px 0 var(--line-strong); border-top: 0; padding-bottom: 14px; }
+
+/* Werte im Dienstplan */
+td.cell { padding: 0; }
+.cell-btn {
+  display: flex; align-items: center; gap: 6px; width: 100%; min-height: 38px; padding: 6px 12px; border: 0; border-radius: 0;
+  background: none; color: var(--text); font: inherit; font-size: 14px; font-weight: 400; text-align: left; white-space: nowrap; user-select: none;
+}
+.cell-btn:hover { background: var(--hover); }
+.cell-btn .add { color: var(--faint); opacity: 0; }
+.cell-btn:hover .add, .cell-btn:focus-visible .add { opacity: 1; }
+.dur { color: var(--faint); font-size: 13px; }
+/* Abweichung vom Plan: Punkt vor dem Wert */
+.changed::before { content: ""; display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); margin-right: 6px; vertical-align: 2px; }
+.legend { display: flex; gap: 16px; align-items: center; font-size: 13px; color: var(--muted); margin-top: 10px; }
+/* Abwesenheiten */
+.code { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 600; line-height: 1; padding: 4px 8px 4px 6px; border-radius: 999px; }
+.code svg { width: 13px; height: 13px; }
+.code-K { background: var(--k-bg); color: var(--k-fg); }
+.code-U { background: var(--u-bg); color: var(--u-fg); }
+.code-F { background: var(--f-bg); color: var(--f-fg); }
+.code-UU { background: var(--uu-bg); color: var(--uu-fg); }
+.code-SA, .code-SU { background: var(--s-bg); color: var(--s-fg); }
+.off { color: var(--faint); }
+
+/* Auswahl mehrerer Tage */
+tr[data-day] { cursor: pointer; user-select: none; }
+.picked, tr.picked > * { background: var(--accent-soft) !important; }
+.cell-btn.picked { box-shadow: inset 3px 0 0 var(--accent); }
+.selbar {
+  position: fixed; z-index: 10; bottom: 20px; left: calc(216px + (100vw - 216px) / 2); transform: translateX(-50%);
+  display: flex; flex-wrap: nowrap; align-items: center; gap: 4px; padding: 6px 6px 6px 14px; width: max-content; max-width: calc(100vw - 252px); white-space: nowrap;
+  background: var(--raised); border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--shadow); font-size: 14px;
+}
+.selbar #selbar-label { margin-right: 8px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.selbar button { border-color: transparent; background: none; }
+.selbar button:hover { background: var(--hover); }
+.selbar [data-mark="K"] svg { color: var(--k-fg); }
+.selbar [data-mark="U"] svg { color: var(--u-fg); }
+.selbar [data-mark="UU"] svg { color: var(--uu-fg); }
+.selbar [data-mark="F"] svg { color: var(--f-fg); }
+
+/* Profil */
+.facts { display: grid; grid-template-columns: 150px 1fr; gap: 8px 24px; margin: 0; }
+.facts dt { color: var(--muted); }
+.facts dd { margin: 0; }
+.editable { display: block; text-align: left; border: 0; background: none; color: inherit; font: inherit; padding: 12px; margin: 0 -12px; width: calc(100% + 24px); border-radius: var(--radius); cursor: pointer; }
+.editable:hover { background: var(--hover); }
+.row-action { opacity: 0; }
+tr:hover .row-action, .row-action:focus-visible { opacity: 1; }
+
+/* Einstellungen */
+.setting { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; justify-content: space-between; padding: 12px 0; border-bottom: 1px solid var(--line); }
+.setting .path { font-family: "Cascadia Mono", Consolas, ui-monospace, monospace; font-size: 13px; word-break: break-all; }
+
+.notice { display: flex; gap: 8px; align-items: flex-start; background: var(--warn-soft); border-radius: var(--radius); padding: 8px 12px; margin-bottom: 12px; font-size: 14px; }
+.notice svg { color: var(--warn); margin-top: 2px; }
+.notice ul { margin: 0; padding-left: 18px; }
+.flag { color: var(--warn); font-weight: 600; }
+
+.toast {
+  position: fixed; z-index: 20; right: 20px; bottom: 20px; max-width: min(520px, calc(100vw - 40px));
+  display: flex; gap: 10px; align-items: center; background: var(--text); color: var(--bg);
+  border-radius: 10px; padding: 8px 8px 8px 16px; box-shadow: var(--shadow); font-size: 14px;
+}
+.toast.error { background: var(--danger); color: #fff; }
+.toast button { background: none; color: inherit; border-color: color-mix(in srgb, currentColor 40%, transparent); }
+.toast button:hover { background: color-mix(in srgb, currentColor 12%, transparent); }
+.toast button.icon { border: 0; }
+
+/* Menü */
+.menu-wrap { position: relative; display: inline-flex; }
+.split > button:first-child { border-top-right-radius: 0; border-bottom-right-radius: 0; }
+.split > .menu-toggle { border-top-left-radius: 0; border-bottom-left-radius: 0; border-left-color: color-mix(in srgb, var(--accent-text) 30%, var(--accent)); padding: 0 8px; }
+.menu { position: absolute; right: 0; top: calc(100% + 4px); z-index: 5; min-width: 180px; padding: 4px; background: var(--raised); border: 1px solid var(--line); border-radius: 10px; box-shadow: var(--shadow); }
+.menu button { width: 100%; border: 0; background: none; justify-content: flex-start; text-align: left; white-space: nowrap; }
+.menu button:hover, .menu button:focus-visible { background: var(--hover); }
+
+/* Dialoge */
+dialog { border: 0; border-radius: 12px; padding: 0; width: min(560px, calc(100vw - 32px)); background: var(--raised); color: var(--text); box-shadow: var(--shadow); }
+dialog.compact { width: min(440px, calc(100vw - 32px)); }
+dialog::backdrop { background: rgba(15,25,28,.4); }
+.dialog-head { display: flex; align-items: center; justify-content: space-between; padding: 14px 12px 4px 22px; }
+.dialog-body { padding: 10px 22px 4px; max-height: calc(100vh - 180px); overflow-y: auto; }
+.dialog-foot { display: flex; justify-content: flex-end; gap: 8px; padding: 14px 22px 20px; }
+.dialog-foot .left { margin-right: auto; }
+#howto-dialog ol { margin: 0 0 8px; padding-left: 20px; }
+#howto-dialog li + li { margin-top: 4px; }
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0 16px; }
+fieldset { border: 0; margin: 0 0 16px; padding: 0; }
+legend { font-size: 13px; color: var(--muted); margin-bottom: 6px; padding: 0; }
+.radio { display: flex; gap: 8px; align-items: center; color: var(--text); font-size: 14px; margin: 0 0 6px; cursor: pointer; }
+.radio input { width: auto; min-height: 0; accent-color: var(--accent); }
+.daygrid { display: grid; grid-template-columns: 76px 1fr 1fr; gap: 6px 12px; align-items: center; }
+.daygrid.no-end { grid-template-columns: 76px 1fr; }
+.daygrid.no-end .end-col { display: none; }
+.daygrid .col-head { font-size: 13px; color: var(--muted); }
+.daycheck { display: flex; gap: 8px; align-items: center; color: var(--text); font-size: 14px; margin: 0; cursor: pointer; }
+.daycheck input { width: auto; min-height: 0; accent-color: var(--accent); }
+.daygrid input[type="time"]:disabled { opacity: .35; }
+
+@media (max-width: 860px) {
+  body { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
+  .sidebar { flex-direction: row; align-items: center; gap: 4px; padding: 8px 12px; overflow: visible; border-bottom: 1px solid var(--line); }
+  .brand { padding: 0 8px 0 0; }
+  .brand span { display: none; }
+  .nav { flex-direction: row; }
+  .nav a[aria-current="page"]::before { display: none; }
+  .nav-bottom { margin: 0 0 0 auto; }
+  main { padding: 0 16px 24px; }
+  .page-top { margin: 0 -16px 12px; padding: 16px 16px 10px; }
+  .grid2 { grid-template-columns: 1fr; }
+  .facts { grid-template-columns: 1fr; gap: 2px; }
+  .facts dd { margin-bottom: 8px; }
+  .selbar { left: 50%; max-width: calc(100vw - 32px); }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+
+</head>
+<body>
+<aside class="sidebar">
+  <div class="brand">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2v4"/><path d="M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/><path d="m9 16 2 2 4-4"/></svg>
+    <span>Stundenzettel</span>
+  </div>
+  <nav class="nav" aria-label="Hauptnavigation">
+    <a href="#/" data-nav="dienstplan">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2v4"/><path d="M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/></svg>
+      Dienstplan
+    </a>
+    <a href="#/personen" data-nav="personen">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+      Personen
+    </a>
+    <a href="#/jahr" data-nav="jahr">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v16a2 2 0 0 0 2 2h16"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/></svg>
+      Jahresübersicht
+    </a>
+  </nav>
+  <nav class="nav nav-bottom" aria-label="Einstellungen">
+    <a href="#/einstellungen" data-nav="einstellungen">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915"/><circle cx="12" cy="12" r="3"/></svg>
+      Einstellungen
+    </a>
+  </nav>
+</aside>
+
+<main id="page"></main>
+<div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+<div id="selbar" class="selbar" role="toolbar" aria-label="Ausgewählte Tage markieren" hidden>
+  <span id="selbar-label"></span>
+  <button type="button" data-mark="K" title="Krank (K)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4v10.54a4 4 0 1 1-4 0V4a2 2 0 0 1 4 0Z"/></svg>Krank</button>
+  <button type="button" data-mark="U" title="Urlaub (U)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>Urlaub</button>
+  <button type="button" data-mark="UU" title="Unbezahlter Urlaub (UU)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m4.9 4.9 14.2 14.2"/></svg>Unbezahlt</button>
+  <button type="button" data-mark="F" title="Feiertag (F)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" x2="4" y1="22" y2="15"/></svg>Feiertag</button>
+  <button type="button" data-mark="reset" title="Plan wiederherstellen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>Zurücksetzen</button>
+  <button type="button" class="icon" data-mark="cancel" aria-label="Auswahl aufheben">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+  </button>
+</div>
+
+<!-- Person anlegen / Profil / Arbeitszeiten -->
+<dialog id="person-dialog" aria-labelledby="person-dialog-title">
+  <form id="person-form" novalidate>
+    <div class="dialog-head">
+      <h2 id="person-dialog-title">Person</h2>
+      <button type="button" class="icon" data-close aria-label="Schließen">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+      </button>
+    </div>
+    <div class="dialog-body">
+      <div class="grid2" id="grp-profile">
+        <div class="field">
+          <label for="f-name">Name</label>
+          <input id="f-name" name="name" autocomplete="off">
+        </div>
+        <div class="field">
+          <label for="f-persnr">Personalnummer (optional)</label>
+          <input id="f-persnr" name="persNr" autocomplete="off">
+        </div>
+      </div>
+      <div id="grp-schedule">
+        <div class="field" id="from-field">
+          <label for="f-from">Gilt ab</label>
+          <select id="f-from" name="from"></select>
+          <div class="hint" id="from-hint"></div>
+        </div>
+        <fieldset class="field">
+          <legend>Berechnung der Endzeit</legend>
+          <label class="radio"><input type="radio" name="mode" value="monat"> Aus Stunden pro Monat</label>
+          <label class="radio"><input type="radio" name="mode" value="fest"> Feste Endzeit je Tag</label>
+        </fieldset>
+        <fieldset class="field" id="f-days">
+          <legend>Arbeitstage und Zeiten</legend>
+          <div class="daygrid" id="daygrid"></div>
+        </fieldset>
+        <div class="grid2" id="mode-monat">
+          <div class="field">
+            <label for="f-hours">Stunden pro Monat</label>
+            <input id="f-hours" name="monthHours" type="number" min="0.25" step="0.25" inputmode="decimal">
+          </div>
+          <div class="field">
+            <label for="f-step">Endzeit runden auf</label>
+            <select id="f-step" name="step">
+              <option value="15">Viertelstunde</option>
+              <option value="30">halbe Stunde</option>
+              <option value="60">volle Stunde</option>
+            </select>
+          </div>
+        </div>
+        <div class="field">
+          <label for="f-wage">Stundenlohn in € (optional)</label>
+          <input id="f-wage" name="wage" type="number" min="0" step="0.01" inputmode="decimal" style="max-width: 50%">
+        </div>
+      </div>
+    </div>
+    <div class="dialog-foot">
+      <button type="button" data-close>Abbrechen</button>
+      <button type="submit" class="primary">Speichern</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- Tag korrigieren / hinzufügen -->
+<dialog id="day-dialog" class="compact" aria-labelledby="day-dialog-title">
+  <form id="day-form" novalidate>
+    <div class="dialog-head">
+      <h2 id="day-dialog-title">Tag</h2>
+      <button type="button" class="icon" data-close aria-label="Schließen">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+      </button>
+    </div>
+    <div class="dialog-body">
+      <div class="field" id="d-day-field">
+        <label for="d-day">Tag</label>
+        <select id="d-day" name="day"></select>
+      </div>
+      <p class="muted small" id="d-plan"></p>
+      <div class="grid2">
+        <div class="field">
+          <label for="d-start">Beginn</label>
+          <input id="d-start" name="start" type="time" step="300">
+        </div>
+        <div class="field">
+          <label for="d-end">Ende</label>
+          <input id="d-end" name="end" type="time" step="300">
+        </div>
+      </div>
+      <div class="field">
+        <label for="d-code">Kürzel</label>
+        <select id="d-code" name="code"></select>
+        <div class="hint">Beginn und Ende leer lassen, wenn nicht gearbeitet wurde.</div>
+      </div>
+      <div class="field" id="d-until-field">
+        <label for="d-until">Bis einschließlich</label>
+        <select id="d-until" name="until"></select>
+        <div class="hint">Gilt für alle Arbeitstage im Zeitraum, z. B. für eine Woche Urlaub.</div>
+      </div>
+      <div class="field">
+        <label for="d-note">Bemerkung</label>
+        <input id="d-note" name="note" autocomplete="off" maxlength="120">
+      </div>
+    </div>
+    <div class="dialog-foot">
+      <button type="button" class="link danger left" id="d-reset">Plan wiederherstellen</button>
+      <button type="button" data-close>Abbrechen</button>
+      <button type="submit" class="primary">Speichern</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="confirm-dialog" class="compact" aria-labelledby="confirm-title">
+  <div class="dialog-head">
+    <h2 id="confirm-title"></h2>
+    <button type="button" class="icon" data-answer="no" aria-label="Schließen">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+    </button>
+  </div>
+  <div class="dialog-body"><p id="confirm-text"></p></div>
+  <div class="dialog-foot">
+    <button type="button" data-answer="no" id="confirm-no"></button>
+    <button type="button" data-answer="yes" id="confirm-yes"></button>
+  </div>
+</dialog>
+
+<dialog id="howto-dialog" class="compact" aria-labelledby="howto-title">
+  <div class="dialog-head">
+    <h2 id="howto-title">Ablauf</h2>
+    <button type="button" class="icon" data-close aria-label="Schließen">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+    </button>
+  </div>
+  <div class="dialog-body">
+    <ol>
+      <li>Vor Monatsbeginn Zettel speichern, ausdrucken, austeilen.</li>
+      <li>Abweichungen spätestens nach 7 Tagen eintragen: hier beim Tag oder auf dem Zettel.</li>
+      <li>Am Monatsende Zettel neu speichern, beide unterschreiben. Bezahlt wird die tatsächliche Summe.</li>
+      <li>Zettel 2 Jahre aufbewahren.</li>
+    </ol>
+  </div>
+  <div class="dialog-foot"></div>
+</dialog>
+
+<!--CORE-->
+<script>
+"use strict";
+const MONTHS = ["Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember"];
+const WEEK_ORDER = [1, 2, 3, 4, 5, 6, 0];
+const svg = (paths) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths}</svg>`;
+const ICON = {
+  warn: svg('<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/>').replace("<svg", '<svg class="icon-inline"'),
+  back: svg('<path d="m15 18-6-6 6-6"/>'),
+  save: svg('<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/>'),
+  plus: svg('<path d="M5 12h14"/><path d="M12 5v14"/>'),
+  info: svg('<circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/>'),
+  x: svg('<path d="M18 6 6 18"/><path d="m6 6 12 12"/>'),
+  chevron: svg('<path d="m6 9 6 6 6-6"/>'),
+};
+
+const $ = (sel, root = document) => root.querySelector(sel);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+const euro = (n) => n.toLocaleString("de-DE", { style: "currency", currency: "EUR" });
+const hoursNum = (min) => (min / 60).toLocaleString("de-DE", { maximumFractionDigits: 2 });
+const dur = (min) => AZ.formatDuration(min);
+const hhmm = (min) => AZ.formatTime(min).padStart(5, "0");
+const newId = () => Math.random().toString(36).slice(2, 10);
+const pad = (n) => String(n).padStart(2, "0");
+const monthLabel = (y, m) => `${MONTHS[m - 1]} ${y}`;
+const dayLabel = (wd, day, month) => `${AZ.WEEKDAYS[wd]} ${pad(day)}.${pad(month)}.`;
+function fromLabel(from) {
+  if (from === AZ.SINCE_START) return "von Anfang an";
+  const [y, m] = from.split("-").map(Number);
+  return `ab ${monthLabel(y, m)}`;
+}
+
+let api = null;
+const DEFAULT_SETTINGS = { version: 2, company: "", outputDir: "", templatePath: "", updateCheck: true, people: [], entries: {} };
+let settings = structuredClone(DEFAULT_SETTINGS);
+let appVersion = "dev";
+const today = new Date();
+// Vorgabe ist der nächste Monat: der Dienstplan wird vor Monatsbeginn erstellt.
+const sel = { year: today.getFullYear() + (today.getMonth() === 11 ? 1 : 0), month: (today.getMonth() + 1) % 12 + 1 };
+const people = () => settings.people;
+const findPerson = (id) => settings.people.find((p) => p.id === id);
+
+async function persist(mutate) {
+  const before = JSON.stringify(settings);
+  mutate();
+  try {
+    await api.SaveSettings(JSON.stringify(settings, null, 2));
+    return true;
+  } catch (e) {
+    settings = JSON.parse(before);
+    toast(`Speichern fehlgeschlagen: ${e}`, { error: true });
+    return false;
+  }
+}
+const entriesFor = (id, y, m) => settings.entries[id]?.[AZ.monthKey(y, m)] || {};
+function view(p, y, m) {
+  try { return AZ.monthView(p, entriesFor(p.id, y, m), y, m); }
+  catch (e) { return { rows: [], planMin: 0, actualMin: 0, paidMin: 0, warnings: [e.message], error: true, period: null }; }
+}
+
+// „Di, Mi, Do ab 6:30 · Sa, So ab 8:00“
+function describeDays(period) {
+  const groups = [];
+  for (const wd of WEEK_ORDER) {
+    const d = period.days[wd];
+    if (!d) continue;
+    const key = period.mode === "fest" ? `${d.start}–${d.end}` : `ab ${d.start}`;
+    const g = groups.find((x) => x.key === key);
+    if (g) g.days.push(AZ.WEEKDAYS[wd]); else groups.push({ key, days: [AZ.WEEKDAYS[wd]] });
+  }
+  return groups.map((g) => `${g.days.join(", ")} ${g.key.replace(/(^|–| )0(\d)/g, "$1$2")}`).join(" · ");
+}
+function describeAmount(period) {
+  if (period.mode === "fest") return "feste Zeiten";
+  const step = { 15: "Viertelstunde", 30: "halbe Stunde", 60: "volle Stunde" }[period.step];
+  return `${String(period.monthHours).replace(".", ",")} h im Monat, Ende auf ${step} gerundet`;
+}
+const currentPeriod = (p) => AZ.periodFor(p, sel.year, sel.month) || p.periods[p.periods.length - 1];
+
+function picker({ month = true } = {}) {
+  const years = [];
+  for (let y = 2025; y <= today.getFullYear() + 2; y++) years.push(y);
+  return `<div class="picker">
+    ${month ? `<label class="visually-hidden" for="pick-month">Monat</label>
+    <select id="pick-month" data-pick="month">${MONTHS.map((m, i) => `<option value="${i + 1}"${i + 1 === sel.month ? " selected" : ""}>${m}</option>`).join("")}</select>` : ""}
+    <label class="visually-hidden" for="pick-year">Jahr</label>
+    <select id="pick-year" data-pick="year">${years.map((y) => `<option${y === sel.year ? " selected" : ""}>${y}</option>`).join("")}</select>
+  </div>`;
+}
+const warningsBox = (list) => list.length ? `<div class="notice">${ICON.warn}<ul>${list.map((w) => `<li>${esc(w)}</li>`).join("")}</ul></div>` : "";
+function payText(period, minutes, limit) {
+  const amount = (minutes / 60) * period.wage;
+  return `${euro(amount)}${limit && amount > limit ? ` (über ${euro(limit)})` : ""}`;
+}
+function payInfo(period, minutes, limit) {
+  if (!period?.wage) return "";
+  const amount = (minutes / 60) * period.wage;
+  const over = limit && amount > limit;
+  return `<span class="sub${over ? " flag" : ""}">${euro(amount)}${over ? ` · über ${euro(limit)}` : ""}</span>`;
+}
+const CODE_ICON = {
+  K: '<path d="M14 4v10.54a4 4 0 1 1-4 0V4a2 2 0 0 1 4 0Z"/>',
+  U: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/>',
+  UU: '<circle cx="12" cy="12" r="10"/><path d="m4.9 4.9 14.2 14.2"/>',
+  F: '<path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" x2="4" y1="22" y2="15"/>',
+  SA: '<circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>',
+  SU: '<circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>',
+};
+const codeChip = (code) => `<span class="code code-${code}">${svg(CODE_ICON[code])}${esc(AZ.CODES[code])}</span>`;
+// Gearbeitete Zeit und Kürzel; vom Plan abweichende Zeiten bekommen einen Punkt.
+function actualText(r) {
+  const mark = (html) => r.corrected ? `<span class="changed" title="Vom Plan abweichend"><span class="visually-hidden">geändert: </span>${html}</span>` : html;
+  const time = r.actual ? mark(`${AZ.formatTime(r.actual.start)}–${AZ.formatTime(r.actual.end)}`) : "";
+  const code = r.code ? codeChip(r.code) : "";
+  if (!time && !code) return mark('<span class="off">nicht gearbeitet</span>');
+  return [time, code].filter(Boolean).join(" ");
+}
+
+// --- Seiten ----------------------------------------------------------------
+function saveButtons(kind) {
+  const label = `Zettel ${monthLabel(sel.year, sel.month)} herunterladen`;
+  const main = `<button class="primary" type="button" data-save="${kind}" title="${label}" aria-label="${label}">${ICON.save}<span>Herunterladen</span></button>`;
+  if (kind !== "month") return main;
+  return `<div class="menu-wrap split">${main}<button class="primary menu-toggle" type="button" data-menu aria-haspopup="menu" aria-expanded="false" aria-label="Weitere Optionen zum Herunterladen">${ICON.chevron}</button>
+    <div class="menu" role="menu" hidden><button type="button" role="menuitem" data-save="year" aria-label="Ganzes Jahr ${sel.year} herunterladen">${ICON.save}Ganzes Jahr</button></div></div>`;
+}
+
+function pageDienstplan() {
+  const { year, month } = sel;
+  const ps = people();
+  const views = ps.map((p) => ({ p, ...view(p, year, month) }));
+  const warnings = views.flatMap(({ p, warnings }) => warnings.map((w) => `${p.name}: ${w}`));
+  const limit = AZ.minijobgrenze(year);
+  let table;
+  if (!ps.length) {
+    table = `<div class="table-wrap"><p class="empty">Noch keine Personen. <a href="#/personen">Personen anlegen</a></p></div>`;
+  } else {
+    const byDay = new Map();
+    views.forEach(({ rows }, i) => rows.forEach((r) => {
+      if (!byDay.has(r.day)) byDay.set(r.day, { weekday: r.weekday, cells: [] });
+      byDay.get(r.day).cells[i] = r;
+    }));
+    const body = [...byDay.entries()].sort((a, b) => a[0] - b[0]).map(([day, { weekday, cells }]) =>
+      `<tr class="${weekday === 0 || weekday === 6 ? "weekend" : ""}"><td>${dayLabel(weekday, day, month)}</td>${ps.map((_, i) => {
+        const r = cells[i];
+        const label = `${ps[i].name}, ${dayLabel(weekday, day, month)}`;
+        return r
+          ? `<td class="cell"><button class="cell-btn" type="button" data-open-day="${ps[i].id}:${day}" aria-label="${esc(label)} bearbeiten">${actualText(r)}${r.actual ? `<span class="dur">${dur(r.actual.minutes)}</span>` : ""}</button></td>`
+          : `<td class="cell"><button class="cell-btn" type="button" data-open-day="${ps[i].id}:${day}" aria-label="${esc(label)} eintragen"><span class="add">+ eintragen</span></button></td>`;
+      }).join("")}</tr>`).join("");
+    table = `<div class="table-wrap sticky"><table>
+      <thead><tr><th scope="col">Tag</th>${ps.map((p) => `<th scope="col"><a href="#/personen/${p.id}">${esc(p.name)}</a></th>`).join("")}</tr></thead>
+      <tbody>${body || `<tr><td colspan="${ps.length + 1}" class="empty">Keine Arbeitstage in diesem Monat.</td></tr>`}</tbody>
+      <tfoot><tr><th scope="row">Gearbeitet<span class="sub">bezahlt</span></th>${views.map(({ period, actualMin, paidMin }) =>
+        `<td>${dur(actualMin)}<span class="sub">${dur(paidMin)}${period?.wage ? ` · ${payText(period, paidMin, limit)}` : ""}</span></td>`).join("")}</tr></tfoot>
+    </table></div>`;
+  }
+  return `
+    <div class="page-top"><div class="page-head">
+      <div class="title-row"><h1 tabindex="-1">Dienstplan</h1>
+        <button type="button" class="icon" data-action="howto" aria-label="Ablauf mit den Zetteln" title="Ablauf mit den Zetteln">${ICON.info}</button></div>
+      <div class="actions">
+        ${picker()}
+        ${saveButtons("month")}
+      </div>
+    </div></div>
+    ${warningsBox(warnings)}
+    ${table}
+    ${ps.length ? `<p class="legend"><span class="changed">vom Plan abweichend</span><span>Über mehrere Tage ziehen, um Krank, Urlaub oder Feiertag einzutragen.</span></p>` : ""}`;
+}
+
+function pagePersonen() {
+  const ps = people();
+  const rows = ps.map((p) => {
+    const period = currentPeriod(p);
+    return `<tr data-href="#/personen/${p.id}">
+      <th scope="row"><a href="#/personen/${p.id}">${esc(p.name)}</a>${p.persNr ? `<span class="sub">Pers.-Nr. ${esc(p.persNr)}</span>` : ""}</th>
+      <td>${esc(describeDays(period))}</td>
+      <td>${period.mode === "fest" ? "feste Zeiten" : `${String(period.monthHours).replace(".", ",")} h im Monat`}</td>
+      <td class="num">${period.wage ? euro(period.wage) : '<span class="muted">–</span>'}</td>
+    </tr>`;
+  }).join("");
+  return `
+    <div class="page-top"><div class="page-head">
+      <h1 tabindex="-1">Personen</h1>
+      <button class="primary" type="button" data-action="add-person">${ICON.plus}Person hinzufügen</button>
+    </div></div>
+    <div class="table-wrap">${ps.length ? `<table>
+      <thead><tr><th scope="col">Name</th><th scope="col">Tage und Beginn</th><th scope="col">Umfang</th><th scope="col" class="num">Stundenlohn</th></tr></thead>
+      <tbody>${rows}</tbody></table>` : `<div class="empty"><p>Noch keine Personen.</p>
+        <div class="actions"><button type="button" data-action="add-person">${ICON.plus}Person hinzufügen</button><button type="button" data-action="import">Aus Datei importieren</button></div></div>`}</div>`;
+}
+
+function pagePerson(p) {
+  const { year, month } = sel;
+  const limit = AZ.minijobgrenze(year);
+  const v = view(p, year, month);
+  const period = v.period;
+  const isWeekend = (wd) => wd === 0 || wd === 6;
+
+  const dayRows = v.rows.map((r) => `<tr data-day="${r.day}" data-open-day="${p.id}:${r.day}" class="${isWeekend(r.weekday) ? "weekend" : ""}">
+      <td>${dayLabel(r.weekday, r.day, month)}</td>
+      <td class="time plan">${r.plan ? `${AZ.formatTime(r.plan.start)}–${AZ.formatTime(r.plan.end)}` : "–"}</td>
+      <td>${actualText(r)}</td>
+      <td class="num">${r.actual ? dur(r.actual.minutes) : r.paidMinutes ? `<span class="plan" title="bezahlt, nicht gearbeitet">(${dur(r.paidMinutes)})</span>` : ""}</td>
+      <td class="wrap">${esc(r.note)}</td>
+      <td class="num"><button class="link row-action" type="button" data-edit-day="${r.day}" aria-label="${dayLabel(r.weekday, r.day, month)} korrigieren">Korrigieren</button></td>
+    </tr>`).join("");
+
+  let yearPlan = 0, yearActual = 0, yearPaid = 0, yearPay = 0;
+  const monthRows = MONTHS.map((m, i) => {
+    const mv = view(p, year, i + 1);
+    yearPlan += mv.planMin; yearActual += mv.actualMin; yearPaid += mv.paidMin;
+    const pay = mv.period?.wage ? (mv.paidMin / 60) * mv.period.wage : null;
+    if (pay) yearPay += pay;
+    const over = pay !== null && limit && pay > limit;
+    return `<tr class="${i + 1 === month ? "selected" : ""}">
+      <th scope="row"><button class="link" type="button" data-month="${i + 1}" aria-label="${m} anzeigen">${m}</button></th>
+      <td class="num">${mv.rows.filter((r) => r.actual).length}</td>
+      <td class="num plan">${mv.error ? "–" : hoursNum(mv.planMin)}</td>
+      <td class="num">${mv.error ? "–" : hoursNum(mv.actualMin)}</td>
+      <td class="num">${mv.error ? "–" : hoursNum(mv.paidMin)}</td>
+      <td class="num">${pay !== null ? euro(pay) : '<span class="muted">–</span>'}</td>
+      <td>${over ? `<span class="flag">über ${euro(limit)}</span>` : ""}</td>
+    </tr>`;
+  }).join("");
+  const yearOver = limit && yearPay > limit * 12;
+
+  const history = p.periods.length > 1 ? `
+    <p class="subhead">Verlauf</p>
+    <div class="table-wrap"><table>
+      <thead><tr><th scope="col">Gilt</th><th scope="col">Tage und Beginn</th><th scope="col">Umfang</th><th scope="col" class="num">Stundenlohn</th><th scope="col"><span class="visually-hidden">Aktionen</span></th></tr></thead>
+      <tbody>${p.periods.map((pe) => `<tr class="${pe === period ? "selected" : ""}">
+        <td>${fromLabel(pe.from)}</td><td>${esc(describeDays(pe))}</td><td>${esc(pe.mode === "fest" ? "feste Zeiten" : `${String(pe.monthHours).replace(".", ",")} h im Monat`)}</td>
+        <td class="num">${pe.wage ? euro(pe.wage) : "–"}</td>
+        <td class="num"><button class="link" type="button" data-edit-period="${pe.from}">Bearbeiten</button>
+          <button class="link danger" type="button" data-delete-period="${pe.from}">Löschen</button></td>
+      </tr>`).join("")}</tbody>
+    </table></div>` : "";
+
+  return `
+    <div class="page-top">
+      <a class="back" href="#/personen">${ICON.back}Personen</a>
+      <div class="page-head">
+        <div>
+          <h1 tabindex="-1">${esc(p.name)}</h1>
+          <div class="person-meta">${p.persNr ? `Pers.-Nr. ${esc(p.persNr)} · ` : ""}<button class="link" type="button" data-action="edit-profile">${p.persNr ? "Ändern" : "Name und Personalnummer ändern"}</button></div>
+        </div>
+        <div class="actions">${picker()}${saveButtons("person")}</div>
+      </div>
+    </div>
+
+    <section aria-labelledby="h-zeiten">
+      <div class="section-head"><h2 id="h-zeiten">Arbeitszeiten</h2>
+        <button type="button" data-action="edit-schedule">Ändern</button></div>
+      ${period ? `<div class="editable" data-action="edit-schedule" title="Arbeitszeiten bearbeiten"><dl class="facts">
+        <dt>Gilt</dt><dd>${fromLabel(period.from)}</dd>
+        <dt>Tage und Beginn</dt><dd>${esc(describeDays(period))}</dd>
+        <dt>Umfang</dt><dd>${esc(describeAmount(period))}</dd>
+        <dt>Stundenlohn</dt><dd>${period.wage ? euro(period.wage) : '<span class="muted">nicht angegeben</span>'}</dd>
+      </dl></div>` : `<p class="muted">Für ${monthLabel(year, month)} sind noch keine Arbeitszeiten eingetragen (${fromLabel(p.periods[0].from)}).</p>`}
+      ${history}
+    </section>
+
+    <section aria-labelledby="h-monat">
+      <div class="section-head"><h2 id="h-monat">${monthLabel(year, month)}</h2>
+        <button type="button" data-action="add-day">${ICON.plus}Tag hinzufügen</button></div>
+      ${warningsBox(v.warnings)}
+      <div class="table-wrap sticky"><table>
+        <thead><tr><th scope="col">Tag</th><th scope="col">Plan</th><th scope="col">Gearbeitet</th><th scope="col" class="num">Dauer</th><th scope="col">Bemerkung</th><th scope="col"><span class="visually-hidden">Aktionen</span></th></tr></thead>
+        <tbody>${dayRows || '<tr><td colspan="6" class="empty">Keine Arbeitstage in diesem Monat.</td></tr>'}</tbody>
+        <tfoot><tr>
+          <th scope="row">Summe<span class="sub">bezahlt</span></th><td class="plan">${dur(v.planMin)}</td><td></td>
+          <td class="num">${dur(v.actualMin)}<span class="sub">${dur(v.paidMin)}${period?.wage ? ` · ${payText(period, v.paidMin, limit)}` : ""}</span></td>
+          <td colspan="2" class="muted small">${v.paidMin !== v.actualMin ? "bezahlt inkl. Krank, Urlaub, Feiertag" : ""}</td>
+        </tr></tfoot>
+      </table></div>
+    </section>
+
+    <section aria-labelledby="h-jahr">
+      <div class="section-head"><h2 id="h-jahr">Stunden ${year}</h2></div>
+      ${limit && p.periods.some((x) => x.wage) ? `<p class="muted small">Minijob-Grenze ${year}: ${euro(limit)} im Monat, ${euro(limit * 12)} im Jahr. Einzelne Monate darüber sind zulässig, solange das Jahr darunter bleibt.</p>` : ""}
+      <div class="table-wrap"><table>
+        <thead><tr><th scope="col">Monat</th><th scope="col" class="num">Tage</th><th scope="col" class="num">Plan</th><th scope="col" class="num">Gearbeitet</th><th scope="col" class="num" title="Gearbeitet plus Krank, Urlaub und Feiertag">Bezahlt</th><th scope="col" class="num">Lohn</th><th scope="col"><span class="visually-hidden">Hinweis</span></th></tr></thead>
+        <tbody>${monthRows}</tbody>
+        <tfoot><tr><th scope="row">Jahr</th><td></td><td class="num plan">${hoursNum(yearPlan)}</td><td class="num">${hoursNum(yearActual)}</td><td class="num">${hoursNum(yearPaid)}</td><td class="num">${yearPay ? euro(yearPay) : ""}</td><td>${yearOver ? '<span class="flag">über Jahresgrenze</span>' : ""}</td></tr></tfoot>
+      </table></div>
+    </section>
+
+    <section><button class="link danger" type="button" data-action="delete-person">Person löschen</button></section>`;
+}
+
+function pageJahr() {
+  const { year } = sel;
+  const limit = AZ.minijobgrenze(year);
+  const ps = people();
+  const rows = ps.map((p) => {
+    let total = 0, pay = 0;
+    const cells = MONTHS.map((_, i) => {
+      const v = view(p, year, i + 1);
+      total += v.paidMin;
+      if (v.period?.wage) pay += (v.paidMin / 60) * v.period.wage;
+      return `<td class="num">${v.error ? "–" : hoursNum(v.paidMin)}</td>`;
+    }).join("");
+    const over = limit && pay > limit * 12;
+    return `<tr><th scope="row"><a href="#/personen/${p.id}">${esc(p.name)}</a></th>${cells}<td class="num">${hoursNum(total)}${pay ? `<span class="sub${over ? " flag" : ""}">${euro(pay)}${over ? " · über Jahresgrenze" : ""}</span>` : ""}</td></tr>`;
+  }).join("");
+  return `
+    <div class="page-top"><div class="page-head"><h1 tabindex="-1">Jahresübersicht</h1>${picker({ month: false })}</div></div>
+    ${limit ? "" : `<p class="muted small">Für ${year} ist kein Mindestlohn hinterlegt, die Minijob-Prüfung entfällt.</p>`}
+    <div class="table-wrap">${ps.length ? `<table>
+      <thead><tr><th scope="col" title="Gearbeitet plus Krank, Urlaub und Feiertag">Bezahlte Stunden</th>${MONTHS.map((m) => `<th scope="col" class="num">${m.slice(0, 3)}</th>`).join("")}<th scope="col" class="num">Jahr</th></tr></thead>
+      <tbody>${rows}</tbody></table>` : `<p class="empty">Noch keine Personen. <a href="#/personen">Personen anlegen</a></p>`}</div>`;
+}
+
+let defaultOutputDir = "";
+function pageEinstellungen() {
+  const dir = settings.outputDir || defaultOutputDir;
+  return `
+    <div class="page-top"><div class="page-head"><h1 tabindex="-1">Einstellungen</h1></div></div>
+    <section aria-labelledby="h-firma">
+      <div class="section-head"><h2 id="h-firma">Firma</h2></div>
+      <form class="setting" id="company-form">
+        <div class="field" style="margin:0; flex:1; min-width: 220px">
+          <label for="s-company" class="visually-hidden">Firma auf den Zetteln</label>
+          <input id="s-company" name="company" value="${esc(settings.company)}" placeholder="Name der Firma, erscheint auf jedem Zettel" autocomplete="organization">
+        </div>
+        <button type="submit" class="primary">Speichern</button>
+      </form>
+    </section>
+    <section aria-labelledby="h-ort">
+      <div class="section-head"><h2 id="h-ort">Speicherort für Zettel</h2></div>
+      <div class="setting">
+        <div><div class="path">${esc(dir)}</div>${settings.outputDir ? "" : '<div class="muted small">Standard</div>'}</div>
+        <div class="actions">
+          ${settings.outputDir ? '<button class="link" type="button" data-action="reset-folder">Standard verwenden</button>' : ""}
+          <button type="button" data-action="open-folder">Öffnen</button>
+          <button type="button" data-action="choose-folder">Ändern</button>
+        </div>
+      </div>
+    </section>
+    <section aria-labelledby="h-vorlage">
+      <div class="section-head"><h2 id="h-vorlage">Excel-Vorlage</h2></div>
+      <div class="setting">
+        <div>${settings.templatePath ? `<div class="path">${esc(settings.templatePath)}</div><div class="muted small">Zu jedem PDF entsteht zusätzlich eine Excel-Datei aus dieser Vorlage.</div>`
+          : `<div>Keine, die Zettel entstehen als PDF.</div><div class="muted small">Optional: Mit einer eigenen Vorlage im Aufbau der DATEV-Vorlage entsteht zusätzlich eine Excel-Datei.</div>`}</div>
+        <div class="actions">
+          ${settings.templatePath ? '<button class="link" type="button" data-action="reset-template">Entfernen</button>' : ""}
+          <button type="button" data-action="choose-template">${settings.templatePath ? "Andere wählen" : "Vorlage wählen"}</button>
+        </div>
+      </div>
+    </section>
+    <section aria-labelledby="h-datei">
+      <div class="section-head"><h2 id="h-datei">Personen-Datei</h2></div>
+      <div class="setting">
+        <div class="muted small">Personen und ihre Arbeitszeiten als JSON-Datei sichern oder auf einem anderen Rechner laden.</div>
+        <div class="actions">
+          <button type="button" data-action="import">Importieren</button>
+          ${people().length ? '<button type="button" data-action="export">Exportieren</button>' : ""}
+        </div>
+      </div>
+    </section>
+    <section aria-labelledby="h-programm">
+      <div class="section-head"><h2 id="h-programm">Programm</h2></div>
+      <div class="setting">
+        <div><div>Version ${esc(appVersion)}</div>
+          <label class="radio" style="margin-top: 6px"><input type="checkbox" data-setting="updateCheck"${settings.updateCheck ? " checked" : ""}> Beim Start nach Updates suchen</label>
+          <div class="muted small">Fragt bei GitHub nach der neuesten Version. Deine Daten bleiben auf diesem Rechner.</div></div>
+        <div class="actions"><button type="button" data-action="check-update">Nach Updates suchen</button></div>
+      </div>
+    </section>`;
+}
+
+function pageNotFound() {
+  return `<div class="page-top"><div class="page-head"><h1 tabindex="-1">Seite nicht gefunden</h1></div></div><p><a href="#/">Zum Dienstplan</a></p>`;
+}
+
+// --- Router ----------------------------------------------------------------
+let current = { name: "dienstplan" };
+function parseRoute() {
+  const parts = location.hash.replace(/^#\/?/, "").split("/").filter(Boolean);
+  if (!parts.length) return { name: "dienstplan" };
+  if (parts[0] === "personen" && parts[1]) return { name: "person", id: parts[1] };
+  if (["personen", "jahr", "einstellungen"].includes(parts[0]) && !parts[1]) return { name: parts[0] };
+  return { name: "notfound" };
+}
+function render({ focus = false } = {}) {
+  current = parseRoute();
+  const titles = { personen: "Personen", jahr: "Jahresübersicht", einstellungen: "Einstellungen" };
+  let html, title = titles[current.name];
+  if (current.name === "dienstplan") html = pageDienstplan();
+  else if (current.name === "personen") html = pagePersonen();
+  else if (current.name === "jahr") html = pageJahr();
+  else if (current.name === "einstellungen") html = pageEinstellungen();
+  else if (current.name === "person") {
+    const p = findPerson(current.id);
+    html = p ? pagePerson(p) : pageNotFound();
+    if (p) title = p.name;
+  } else html = pageNotFound();
+  const main = $("#page");
+  const scrollTop = main.scrollTop;
+  main.innerHTML = html;
+  document.title = title ? `${title} – Stundenzettel` : "Stundenzettel";
+  const navKey = current.name === "person" ? "personen" : current.name;
+  document.querySelectorAll("[data-nav]").forEach((a) => {
+    if (a.dataset.nav === navKey) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
+  });
+  if (focus) { main.scrollTop = 0; window.scrollTo(0, 0); $("#page h1").focus({ preventScroll: true }); }
+  else main.scrollTop = scrollTop;
+  markStuck();
+}
+function markStuck() {
+  const top = $("#page .page-top");
+  if (!top) return;
+  top.classList.toggle("stuck", $("#page").scrollTop > 0);
+  $("#page").style.setProperty("--top-h", `${top.offsetHeight}px`);
+}
+new ResizeObserver(markStuck).observe($("#page"));
+$("#page").addEventListener("scroll", markStuck, { passive: true });
+window.addEventListener("hashchange", () => { hideToast(); if (selection) clearSelection(); render({ focus: true }); });
+
+// --- Interaktion auf den Seiten ----------------------------------------------
+$("#page").addEventListener("change", async (e) => {
+  const key = e.target.dataset.setting;
+  if (key) { if (await persist(() => { settings[key] = e.target.checked; })) toast("Gespeichert."); return; }
+  const pick = e.target.dataset.pick;
+  if (pick) { sel[pick] = Number(e.target.value); render(); $(`[data-pick="${pick}"]`).focus(); }
+});
+function closeMenus(focusToggle = false) {
+  document.querySelectorAll("[data-menu][aria-expanded='true']").forEach((b) => {
+    b.setAttribute("aria-expanded", "false");
+    b.parentElement.querySelector(".menu").hidden = true;
+    if (focusToggle) b.focus();
+  });
+}
+// Ein Klick neben das offene Menü schließt nur das Menü und löst darunter nichts aus.
+let swallowClick = false;
+document.addEventListener("pointerdown", (e) => {
+  swallowClick = false; // ein liegengebliebenes Flag (Strg-Klick auf dem Mac löst kein click aus) darf nichts schlucken
+  if (document.querySelector("[data-menu][aria-expanded='true']") && !e.target.closest(".menu-wrap")) { closeMenus(); swallowClick = true; }
+}, true);
+document.addEventListener("click", (e) => {
+  if (swallowClick) { swallowClick = false; e.stopPropagation(); e.preventDefault(); }
+}, true);
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && document.querySelector("[data-menu][aria-expanded='true']")) { e.preventDefault(); closeMenus(true); } });
+$("#page").addEventListener("click", async (e) => {
+  const t = e.target;
+  const menuBtn = t.closest("[data-menu]");
+  if (menuBtn) {
+    const open = menuBtn.getAttribute("aria-expanded") !== "true";
+    closeMenus();
+    if (open) {
+      menuBtn.setAttribute("aria-expanded", "true");
+      const menu = menuBtn.parentElement.querySelector(".menu");
+      menu.hidden = false;
+      menu.querySelector("button").focus();
+    }
+    return;
+  }
+  if (t.closest(".menu")) closeMenus();
+  const row = t.closest("tr[data-href]");
+  if (row && !t.closest("a, button")) { location.hash = row.dataset.href; return; }
+  const dayRow = t.closest("tr[data-day]");
+  if (dayRow && !t.closest("a, button")) return openDay(Number(dayRow.dataset.day));
+  if (t.closest(".editable") && !t.closest("a, button:not(.editable)")) return openSchedule(null);
+  const editDay = t.closest("[data-edit-day]");
+  if (editDay) return openDay(Number(editDay.dataset.editDay));
+  const cell = t.closest("[data-open-day]");
+  if (cell) { const [pid, day] = cell.dataset.openDay.split(":"); return openDay(Number(day), pid); }
+  const monthBtn = t.closest("[data-month]");
+  if (monthBtn) {
+    sel.month = Number(monthBtn.dataset.month);
+    render();
+    $("#h-monat").closest("section").scrollIntoView({ block: "start" });
+    $(`[data-month="${sel.month}"]`).focus({ preventScroll: true });
+    return;
+  }
+  const editPeriod = t.closest("[data-edit-period]");
+  if (editPeriod) return openSchedule(editPeriod.dataset.editPeriod);
+  const delPeriod = t.closest("[data-delete-period]");
+  if (delPeriod) return deletePeriod(delPeriod.dataset.deletePeriod);
+  const save = t.closest("[data-save]");
+  if (save) {
+    const kind = save.dataset.save;
+    if (kind === "month") return saveSheets(people(), [sel.month], monthLabel(sel.year, sel.month), save);
+    if (kind === "year") return saveSheets(people(), MONTHS.map((_, i) => i + 1), `das Jahr ${sel.year}`, save);
+    return saveSheets([findPerson(current.id)], [sel.month], monthLabel(sel.year, sel.month), save);
+  }
+  const action = t.closest("[data-action]")?.dataset.action;
+  if (!action) return;
+  ({
+    "howto": () => openSimple($("#howto-dialog")),
+    "add-person": () => openPersonDialog("create"),
+    "edit-profile": () => openPersonDialog("profile"),
+    "edit-schedule": () => openSchedule(null),
+    "delete-person": () => deletePerson(current.id),
+    "add-day": () => openDay(null),
+    "import": importPeople,
+    "export": exportPeople,
+    "choose-folder": chooseFolder,
+    "open-folder": () => openFolder(settings.outputDir || defaultOutputDir),
+    "reset-folder": async () => { if (await persist(() => { settings.outputDir = ""; })) render(); },
+    "check-update": () => checkUpdate({ quiet: false }),
+    "choose-template": chooseTemplate,
+    "reset-template": async () => { if (await persist(() => { settings.templatePath = ""; })) { render(); toast("Nur noch PDF."); } },
+  })[action]?.();
+});
+
+async function deletePerson(id) {
+  const p = findPerson(id);
+  const ok = await confirmDialog({ title: "Person löschen?", text: `${p.name} und alle eingetragenen Korrekturen werden entfernt. Bereits gespeicherte Zettel bleiben im Ordner erhalten.`, yes: "Löschen", danger: true });
+  if (!ok) return;
+  if (!(await persist(() => { settings.people = settings.people.filter((x) => x.id !== id); delete settings.entries[id]; }))) return;
+  location.hash = "#/personen";
+  toast(`${p.name} gelöscht.`);
+}
+async function deletePeriod(from) {
+  const p = findPerson(current.id);
+  const ok = await confirmDialog({ title: "Änderung löschen?", text: `Die Arbeitszeiten ${fromLabel(from)} werden entfernt. Ab dann gilt wieder der vorherige Stand.`, yes: "Löschen", danger: true });
+  if (!ok) return;
+  if (await persist(() => {
+    const person = findPerson(p.id);
+    person.periods = person.periods.filter((x) => x.from !== from);
+    // Der früheste Stand gilt immer von Anfang an.
+    person.periods[0].from = AZ.SINCE_START;
+  })) render();
+}
+
+// --- Einstellungen -----------------------------------------------------------
+$("#page").addEventListener("submit", async (e) => {
+  if (e.target.id !== "company-form") return;
+  e.preventDefault();
+  const company = e.target.elements.company.value.trim();
+  if (await persist(() => { settings.company = company; })) toast("Firma gespeichert.");
+});
+async function chooseTemplate() {
+  try {
+    const path = await api.ChooseTemplate();
+    if (path && (await persist(() => { settings.templatePath = path; }))) { render(); toast("Zusätzlich zum PDF entsteht jetzt eine Excel-Datei."); }
+  } catch (e) { toast(`${e}`, { error: true }); }
+}
+async function checkUpdate({ quiet }) {
+  let info;
+  try { info = await api.CheckUpdate(); }
+  catch (e) { if (!quiet) toast(`Update-Prüfung fehlgeschlagen: ${e}`, { error: true }); return; }
+  if (!info.available) { if (!quiet) toast(info.latest ? `Version ${info.current} ist aktuell.` : "Entwicklerversion, keine Updates."); return; }
+  const action = info.canInstall
+    ? { label: "Jetzt aktualisieren", fn: installUpdate }
+    : { label: "Zur Download-Seite", fn: () => window.runtime?.BrowserOpenURL(info.url) };
+  toast(`Version ${info.latest} ist verfügbar.`, { action, sticky: true });
+}
+async function installUpdate() {
+  const ok = await confirmDialog({ title: "Update installieren?", text: "Die neue Version wird geladen und geprüft. Danach startet das Programm neu. Deine Daten bleiben erhalten.", yes: "Installieren" });
+  if (!ok) return;
+  toast("Update wird geladen …", { sticky: true });
+  try { await api.InstallUpdate(); }
+  catch (e) { toast(`Update fehlgeschlagen: ${e}`, { error: true }); }
+}
+async function chooseFolder() {
+  try {
+    const dir = await api.ChooseFolder(settings.outputDir || defaultOutputDir);
+    if (dir && (await persist(() => { settings.outputDir = dir; }))) { render(); toast("Speicherort geändert."); }
+  } catch (e) { toast(`Ordner konnte nicht gewählt werden: ${e}`, { error: true }); }
+}
+async function importPeople() {
+  let raw;
+  try { raw = await api.ImportFile(); } catch (e) { return toast(`Import fehlgeschlagen: ${e}`, { error: true }); }
+  if (!raw) return;
+  let list;
+  try {
+    const data = JSON.parse(raw);
+    list = (Array.isArray(data) ? data : data.people).map((x) => AZ.normalizePerson(x, newId));
+  } catch (e) {
+    return toast("Import fehlgeschlagen: Die Datei enthält keine Personenliste.", { error: true });
+  }
+  for (const [i, p] of list.entries()) {
+    const msg = !p.name ? "Name fehlt" : p.periods.map(AZ.checkPeriod).find(Boolean);
+    if (msg) return toast(`Import fehlgeschlagen: Eintrag ${i + 1}${p.name ? ` (${p.name})` : ""}: ${msg}.`, { error: true });
+  }
+  if (people().length) {
+    const ok = await confirmDialog({ title: "Personen ersetzen?", text: `Die ${people().length} vorhandenen Personen und ihre Korrekturen werden durch ${list.length} Personen aus der Datei ersetzt.`, yes: "Ersetzen", danger: true });
+    if (!ok) return;
+  }
+  if (!(await persist(() => { settings.people = list; settings.entries = {}; }))) return;
+  render();
+  toast(`${list.length} ${list.length === 1 ? "Person" : "Personen"} importiert.`);
+}
+async function exportPeople() {
+  try {
+    const path = await api.ExportFile(JSON.stringify({ version: 2, people: people() }, null, 2));
+    if (path) toast(`Exportiert nach ${path}`);
+  } catch (e) { toast(`Export fehlgeschlagen: ${e}`, { error: true }); }
+}
+
+// --- Zettel speichern --------------------------------------------------------
+async function saveSheets(list, months, label, button) {
+  if (!list.length) return toast("Bitte zuerst Personen anlegen.", { error: true });
+  const requests = [];
+  for (const m of months) {
+    for (const p of list) {
+      const v = view(p, sel.year, m);
+      if (v.error) return toast(`Nicht gespeichert. ${p.name}, ${MONTHS[m - 1]}: ${v.warnings[0]}`, { error: true });
+      const days = v.rows.filter((r) => r.actual || r.code || r.note).map((r) => ({
+        day: r.day, start: r.actual ? r.actual.start : null, end: r.actual ? r.actual.end : null, code: r.code, note: r.note,
+      }));
+      if (days.length) requests.push({ company: settings.company, name: p.name, persNr: p.persNr, year: sel.year, month: m, days });
+    }
+  }
+  if (!requests.length) return toast("In diesem Zeitraum gibt es keine Arbeitstage.", { error: true });
+  button.disabled = true;
+  try {
+    let res = await api.WriteSheets(requests, settings.outputDir, settings.templatePath, false);
+    if (res.existing.length) {
+      const n = res.existing.length;
+      const overwrite = await confirmDialog({
+        title: n === 1 ? "Zettel gibt es schon" : `${n} Zettel gibt es schon`,
+        text: `Für ${label} liegen schon Zettel im Ordner (${res.existing.slice(0, 3).join(", ")}${n > 3 ? " …" : ""}). Mit dem aktuellen Stand überschreiben?`,
+        yes: "Überschreiben", no: "Behalten", danger: true,
+      });
+      if (overwrite) res = await api.WriteSheets(requests, settings.outputDir, settings.templatePath, true);
+    }
+    const written = res.written.length;
+    toast(written ? `${written} Zettel gespeichert.` : "Keine Zettel geändert.", { folder: res.folder });
+  } catch (e) {
+    toast(`Fehler beim Speichern: ${e}`, { error: true });
+  } finally {
+    button.disabled = false;
+  }
+}
+
+// --- Hinweis unten rechts ----------------------------------------------------
+let toastTimer = null;
+let toastAction = null;
+function toast(text, { error = false, folder = "", action = null, sticky = false } = {}) {
+  const el = $("#toast");
+  clearTimeout(toastTimer);
+  // Hinweise verschwinden von selbst, Fehler und Hinweise mit Aktion bleiben bis zum Schließen.
+  if (!error && !sticky) toastTimer = setTimeout(() => { if (!el.matches(":hover, :focus-within")) hideToast(); }, folder ? 8000 : 4000);
+  toastAction = action;
+  el.className = `toast${error ? " error" : ""}`;
+  el.innerHTML = `<span>${esc(text)}</span>${folder ? `<button type="button" data-open="${esc(folder)}">Ordner öffnen</button>` : ""}${action ? `<button type="button" data-toast-action>${esc(action.label)}</button>` : ""}<button type="button" class="icon" data-dismiss aria-label="Hinweis schließen">${ICON.x}</button>`;
+  el.hidden = false;
+}
+function hideToast() { $("#toast").hidden = true; }
+$("#toast").addEventListener("click", (e) => {
+  const open = e.target.closest("[data-open]");
+  if (open) openFolder(open.dataset.open);
+  if (e.target.closest("[data-toast-action]") && toastAction) { const fn = toastAction.fn; hideToast(); fn(); }
+  if (e.target.closest("[data-dismiss]")) hideToast();
+});
+async function openFolder(path) {
+  try { await api.OpenFolder(path); } catch (e) { toast(`Ordner konnte nicht geöffnet werden: ${e}`, { error: true }); }
+}
+
+// --- Dialoge: gemeinsames Verhalten ------------------------------------------
+// Klick neben den Dialog zählt wie Schließen; Ziehen aus dem Dialog heraus (Textauswahl) nicht.
+function onBackdrop(dlg, handler) {
+  let downOutside = false;
+  const outside = (e) => {
+    const r = dlg.getBoundingClientRect();
+    return e.target === dlg && (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom);
+  };
+  dlg.addEventListener("pointerdown", (e) => { downOutside = outside(e); });
+  dlg.addEventListener("click", (e) => { if (downOutside && outside(e)) handler(); downOutside = false; });
+}
+function openSimple(dlg) {
+  const returnFocus = document.activeElement;
+  dlg.addEventListener("close", () => returnFocus?.isConnected && returnFocus.focus(), { once: true });
+  dlg.showModal();
+}
+const howto = $("#howto-dialog");
+howto.addEventListener("click", (e) => { if (e.target.closest("[data-close]")) howto.close(); });
+onBackdrop(howto, () => howto.close());
+
+function confirmDialog({ title, text, yes, no = "Abbrechen", danger = false }) {
+  const dlg = $("#confirm-dialog");
+  $("#confirm-title").textContent = title;
+  $("#confirm-text").textContent = text;
+  $("#confirm-yes").textContent = yes;
+  $("#confirm-yes").className = danger ? "primary danger-fill" : "primary";
+  $("#confirm-no").textContent = no;
+  const returnFocus = document.activeElement;
+  return new Promise((resolve) => {
+    const finish = (answer) => {
+      dlg.removeEventListener("click", onClick);
+      dlg.removeEventListener("cancel", onCancel);
+      dlg.close();
+      if (returnFocus && returnFocus.isConnected) returnFocus.focus();
+      resolve(answer);
+    };
+    const onClick = (e) => { const b = e.target.closest("[data-answer]"); if (b) finish(b.dataset.answer === "yes"); };
+    const onCancel = (e) => { e.preventDefault(); finish(false); };
+    confirmBackdrop = () => finish(false);
+    dlg.addEventListener("click", onClick);
+    dlg.addEventListener("cancel", onCancel);
+    dlg.showModal();
+    $("#confirm-no").focus();
+  });
+}
+let confirmBackdrop = () => {};
+onBackdrop($("#confirm-dialog"), () => confirmBackdrop());
+
+// Formular-Dialog mit Schutz vor Verlust ungespeicherter Eingaben.
+function formDialog(dlg, form, firstField) {
+  let initial = "", returnFocus = null;
+  const snapshot = () => JSON.stringify([...new FormData(form).entries()]);
+  const close = () => { dlg.close(); if (returnFocus?.isConnected) returnFocus.focus(); };
+  async function requestClose() {
+    if (snapshot() === initial) return close();
+    const discard = await confirmDialog({ title: "Änderungen verwerfen?", text: "Deine Eingaben in diesem Formular gehen verloren.", yes: "Verwerfen", no: "Weiter bearbeiten", danger: true });
+    if (discard) close(); else firstField().focus();
+  }
+  dlg.addEventListener("cancel", (e) => { e.preventDefault(); requestClose(); });
+  dlg.addEventListener("click", (e) => { if (e.target.closest("[data-close]")) requestClose(); });
+  onBackdrop(dlg, requestClose);
+  return {
+    open() { form.querySelectorAll(".error").forEach((el) => el.remove()); initial = snapshot(); returnFocus = document.activeElement; dlg.showModal(); firstField().focus(); },
+    close,
+    markClean() { initial = snapshot(); },
+  };
+}
+function clearErrors(form) {
+  form.querySelectorAll(".error").forEach((el) => el.remove());
+  form.querySelectorAll("[aria-invalid]").forEach((el) => { el.removeAttribute("aria-invalid"); el.removeAttribute("aria-describedby"); });
+}
+function showErrors(errors) {
+  errors.forEach(([target, msg]) => {
+    const id = `err-${target.id || target.name}`;
+    target.closest(".field").insertAdjacentHTML("beforeend", `<div class="error" id="${id}">${esc(msg)}</div>`);
+    if (target.matches("input, select")) { target.setAttribute("aria-invalid", "true"); target.setAttribute("aria-describedby", id); }
+  });
+  const first = errors[0][0];
+  (first.matches("input, select") ? first : first.querySelector("input:not(:disabled), input")).focus();
+}
+
+// --- Person: anlegen, Profil, Arbeitszeiten ----------------------------------
+const pForm = $("#person-form");
+const PF = pForm.elements;
+let pMode = "create";
+let pFrom = null; // bearbeiteter Zeitraum
+const pDialog = formDialog($("#person-dialog"), pForm, () => (pMode === "schedule" ? PF.from : PF.name));
+
+$("#daygrid").innerHTML = `<span class="col-head">Tag</span><span class="col-head">Beginn</span><span class="col-head end-col">Ende</span>` +
+  WEEK_ORDER.map((wd) => `
+    <label class="daycheck"><input type="checkbox" name="day" value="${wd}">${AZ.WEEKDAYS[wd]}</label>
+    <input type="time" step="300" name="start-${wd}" aria-label="Beginn ${AZ.WEEKDAYS[wd]}">
+    <input type="time" step="300" name="end-${wd}" class="end-col" aria-label="Ende ${AZ.WEEKDAYS[wd]}">`).join("");
+
+function syncScheduleForm() {
+  const fest = PF.mode.value === "fest";
+  $("#mode-monat").hidden = fest;
+  $("#daygrid").classList.toggle("no-end", !fest);
+  for (const wd of WEEK_ORDER) {
+    const on = pForm.querySelector(`[name="day"][value="${wd}"]`).checked;
+    PF[`start-${wd}`].disabled = !on;
+    PF[`end-${wd}`].disabled = !on;
+  }
+}
+pForm.addEventListener("change", (e) => {
+  if (e.target.name === "day" && e.target.checked) {
+    // Neuer Tag übernimmt die Zeiten des ersten gewählten Tags.
+    const wd = e.target.value;
+    const ref = WEEK_ORDER.find((d) => String(d) !== wd && pForm.querySelector(`[name="day"][value="${d}"]`).checked);
+    if (!PF[`start-${wd}`].value) PF[`start-${wd}`].value = ref !== undefined ? PF[`start-${ref}`].value : "09:00";
+    if (!PF[`end-${wd}`].value && ref !== undefined) PF[`end-${wd}`].value = PF[`end-${ref}`].value;
+  }
+  if (e.target.name === "day" || e.target.name === "mode") syncScheduleForm();
+  if (e.target.name === "from") updateFromHint();
+});
+
+function fillFromOptions(selected) {
+  const opts = [[AZ.SINCE_START, "Von Anfang an"]];
+  for (let y = sel.year - 1; y <= sel.year + 1; y++) for (let m = 1; m <= 12; m++) opts.push([AZ.monthKey(y, m), monthLabel(y, m)]);
+  if (!opts.some(([k]) => k === selected)) opts.push([selected, fromLabel(selected)]);
+  PF.from.innerHTML = opts.map(([k, l]) => `<option value="${k}"${k === selected ? " selected" : ""}>${l}</option>`).join("");
+}
+function updateFromHint() {
+  const p = findPerson(current.id);
+  const from = PF.from.value;
+  const later = p ? p.periods.find((x) => x.from > from && x.from !== pFrom) : null;
+  const same = p && from !== pFrom && p.periods.some((x) => x.from === from);
+  $("#from-hint").textContent = same ? `Für ${fromLabel(from).replace(/^ab /, "")} gibt es schon eine Änderung, sie wird ersetzt.`
+    : later ? `Gilt bis zur nächsten Änderung (${fromLabel(later.from)}).` : "Gilt für alle folgenden Monate.";
+}
+function fillSchedule(period) {
+  pForm.querySelectorAll('[name="day"]').forEach((c) => { c.checked = !!period.days[c.value]; });
+  for (const wd of WEEK_ORDER) {
+    PF[`start-${wd}`].value = period.days[wd]?.start || "";
+    PF[`end-${wd}`].value = period.days[wd]?.end || "";
+  }
+  PF.mode.value = period.mode;
+  PF.monthHours.value = period.monthHours || "";
+  PF.step.value = String(period.step);
+  PF.wage.value = period.wage ?? "";
+  syncScheduleForm();
+}
+function openPersonDialog(mode) {
+  pMode = mode;
+  pFrom = null;
+  pForm.reset();
+  clearErrors(pForm);
+  $("#grp-profile").hidden = mode === "schedule";
+  $("#grp-schedule").hidden = mode === "profile";
+  $("#from-field").hidden = mode !== "schedule";
+  const p = current.name === "person" ? findPerson(current.id) : null;
+  $("#person-dialog-title").textContent = { create: "Person hinzufügen", profile: "Name und Personalnummer", schedule: "Arbeitszeiten ändern" }[mode];
+  if (mode === "create") {
+    fillSchedule(AZ.normalizePeriod({ days: { Mo: "09:00", Di: "09:00", Mi: "09:00", Do: "09:00", Fr: "09:00" }, mode: "monat", monthHours: 37, step: 30 }));
+  } else {
+    PF.name.value = p.name;
+    PF.persNr.value = p.persNr;
+  }
+  pDialog.open();
+}
+// fromKey: vorhandenen Zeitraum bearbeiten; null: neue Änderung ab dem gewählten Monat.
+function openSchedule(fromKey) {
+  const p = findPerson(current.id);
+  openPersonDialog("schedule");
+  pFrom = fromKey;
+  const base = fromKey ? p.periods.find((x) => x.from === fromKey) : (currentPeriod(p));
+  fillSchedule(base);
+  fillFromOptions(fromKey || AZ.monthKey(sel.year, sel.month));
+  updateFromHint();
+  pDialog.markClean();
+  $("#person-dialog-title").textContent = fromKey ? `Arbeitszeiten ${fromLabel(fromKey)}` : "Arbeitszeiten ändern";
+}
+function readPeriod() {
+  const days = {};
+  for (const wd of WEEK_ORDER) {
+    if (pForm.querySelector(`[name="day"][value="${wd}"]`).checked) days[wd] = { start: PF[`start-${wd}`].value, end: PF[`end-${wd}`].value };
+  }
+  return AZ.normalizePeriod({
+    from: pMode === "schedule" ? PF.from.value : AZ.SINCE_START, days, mode: PF.mode.value,
+    monthHours: PF.monthHours.value, step: PF.step.value, wage: PF.wage.value,
+  });
+}
+function validatePeriod(period) {
+  const errors = [];
+  const days = Object.keys(period.days);
+  if (!days.length) errors.push([$("#f-days"), "Mindestens einen Arbeitstag wählen."]);
+  for (const wd of days) {
+    const d = period.days[wd];
+    let start = null, end = null;
+    try { start = AZ.parseTime(d.start); } catch (e) { errors.push([PF[`start-${wd}`], `Beginn am ${AZ.WEEKDAYS[wd]} fehlt.`]); }
+    if (period.mode === "fest") {
+      try { end = AZ.parseTime(d.end); } catch (e) { errors.push([PF[`end-${wd}`], `Ende am ${AZ.WEEKDAYS[wd]} fehlt.`]); }
+      if (start !== null && end !== null && end <= start) errors.push([PF[`end-${wd}`], `Ende am ${AZ.WEEKDAYS[wd]} liegt vor dem Beginn.`]);
+    }
+  }
+  if (period.mode === "monat" && !(period.monthHours > 0)) errors.push([PF.monthHours, "Bitte die Stunden pro Monat eintragen."]);
+  if (PF.wage.value !== "" && !(Number(PF.wage.value) >= 0)) errors.push([PF.wage, "Bitte einen Betrag in Euro eintragen oder leer lassen."]);
+  // Fehler im Raster gehören an das Feld, nicht doppelt pro Tag.
+  return errors.filter(([el], i) => errors.findIndex(([x]) => x.closest(".field") === el.closest(".field")) === i);
+}
+let pSaving = false;
+pForm.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  if (pSaving) return;
+  clearErrors(pForm);
+  const errors = [];
+  const name = PF.name.value.trim();
+  if (pMode !== "schedule" && !name) errors.push([PF.name, "Bitte einen Namen eintragen."]);
+  const period = pMode !== "profile" ? readPeriod() : null;
+  if (period) errors.push(...validatePeriod(period));
+  if (errors.length) return showErrors(errors);
+
+  let targetId = current.id;
+  pSaving = true;
+  const ok = await persist(() => {
+    if (pMode === "create") {
+      const person = AZ.normalizePerson({ name, persNr: PF.persNr.value, periods: [period] }, newId);
+      targetId = person.id;
+      settings.people.push(person);
+    } else {
+      const p = findPerson(current.id);
+      if (pMode === "profile") { p.name = name; p.persNr = PF.persNr.value.trim(); }
+      if (pMode === "schedule") {
+        p.periods = p.periods.filter((x) => x.from !== period.from && x.from !== pFrom);
+        p.periods.push(period);
+        p.periods.sort((a, b) => a.from.localeCompare(b.from));
+        p.periods[0].from = AZ.SINCE_START;
+      }
+    }
+  });
+  pSaving = false;
+  if (!ok) return;
+  pDialog.close();
+  if (pMode === "create") location.hash = `#/personen/${targetId}`;
+  else render();
+  toast(pMode === "schedule" ? `Arbeitszeiten ${fromLabel(period.from)} gespeichert.` : "Gespeichert.");
+});
+
+// --- Tag korrigieren ---------------------------------------------------------
+const dForm = $("#day-form");
+const DF = dForm.elements;
+let dDay = null; // bearbeiteter Tag, null = neuer Tag
+let dPerson = null;
+const dDialog = formDialog($("#day-dialog"), dForm, () => (dDay === null ? DF.day : DF.start));
+DF.code.innerHTML = `<option value="">–</option>` + Object.entries(AZ.CODES).map(([k, l]) => `<option value="${k}">${k} – ${l}</option>`).join("");
+
+// day: Tag des Monats, null = Tag wählen. Ein Tag ohne Zeile wird als neuer Tag vorausgewählt.
+function openDay(day, personId = current.id) {
+  const p = findPerson(personId);
+  dPerson = p.id;
+  const v = view(p, sel.year, sel.month);
+  let preselect = null;
+  if (day !== null && !v.rows.some((r) => r.day === day)) { preselect = day; day = null; }
+  dDay = day;
+  dForm.reset();
+  clearErrors(dForm);
+  $("#d-day-field").hidden = day !== null;
+  if (day === null) {
+    const taken = new Set(v.rows.map((r) => r.day));
+    const free = [];
+    for (let d = 1; d <= AZ.daysInMonth(sel.year, sel.month); d++) if (!taken.has(d)) free.push(d);
+    if (!free.length) return toast("Alle Tage des Monats sind schon eingetragen.", { error: true });
+    DF.day.innerHTML = free.map((d) => `<option value="${d}"${d === preselect ? " selected" : ""}>${dayLabel(AZ.weekdayOf(sel.year, sel.month, d), d, sel.month)}</option>`).join("");
+    $("#day-dialog-title").textContent = `Tag hinzufügen – ${p.name}`;
+    $("#d-plan").textContent = "Für einen Tag ohne Plan, z. B. wenn jemand eingesprungen ist.";
+    $("#d-reset").hidden = true;
+  } else {
+    const r = v.rows.find((x) => x.day === day);
+    $("#day-dialog-title").textContent = `${p.name}, ${dayLabel(r.weekday, day, sel.month)}`;
+    $("#d-plan").textContent = r.plan ? `Plan: ${AZ.formatTime(r.plan.start)}–${AZ.formatTime(r.plan.end)} (${dur(r.plan.minutes)})` : "Kein Plan für diesen Tag.";
+    DF.start.value = r.actual ? hhmm(r.actual.start) : "";
+    DF.end.value = r.actual ? hhmm(r.actual.end) : "";
+    DF.code.value = r.code;
+    DF.note.value = r.note;
+    $("#d-reset").hidden = !r.corrected;
+    $("#d-reset").textContent = r.plan ? "Plan wiederherstellen" : "Tag entfernen";
+    const later = v.rows.filter((x) => x.day > day);
+    DF.until.innerHTML = `<option value="">nur dieser Tag</option>` + later.map((x) => `<option value="${x.day}">${dayLabel(x.weekday, x.day, sel.month)}</option>`).join("");
+  }
+  $("#d-until-field").hidden = day === null || !DF.until.options.length || DF.until.options.length < 2;
+  dDialog.open();
+}
+// changes: { Tag: Eintrag | null } für eine Person im gewählten Monat
+async function setEntries(pid, changes) {
+  const key = AZ.monthKey(sel.year, sel.month);
+  return persist(() => {
+    const months = (settings.entries[pid] ||= {});
+    const month = (months[key] ||= {});
+    for (const [day, entry] of Object.entries(changes)) {
+      if (entry) month[day] = entry; else delete month[day];
+    }
+    if (!Object.keys(month).length) delete months[key];
+    if (!Object.keys(months).length) delete settings.entries[pid];
+  });
+}
+const setEntry = (day, entry) => setEntries(dPerson, { [day]: entry });
+$("#d-reset").addEventListener("click", async () => {
+  if (!(await setEntry(dDay, null))) return;
+  dDialog.close();
+  render();
+});
+dForm.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  clearErrors(dForm);
+  const day = dDay ?? Number(DF.day.value);
+  const entry = { start: DF.start.value, end: DF.end.value, code: DF.code.value, note: DF.note.value.trim() };
+  const errors = [];
+  if (!!entry.start !== !!entry.end) errors.push([entry.start ? DF.end : DF.start, "Bitte Beginn und Ende eintragen oder beide leer lassen."]);
+  else if (entry.start && AZ.parseTime(entry.end) <= AZ.parseTime(entry.start)) errors.push([DF.end, "Das Ende muss nach dem Beginn liegen."]);
+  if (dDay === null && !entry.start && !entry.code && !entry.note) errors.push([DF.start, "Bitte Zeiten, ein Kürzel oder eine Bemerkung eintragen."]);
+  if (errors.length) return showErrors(errors);
+  const rows = view(findPerson(dPerson), sel.year, sel.month).rows;
+  const until = DF.until.value && !$("#d-until-field").hidden ? Number(DF.until.value) : day;
+  const changes = {};
+  for (const r of rows.filter((x) => x.day >= day && x.day <= until)) changes[r.day] = AZ.isNoop(entry, r.plan) ? null : entry;
+  if (!rows.some((r) => r.day === day)) changes[day] = entry; // neuer Tag ohne Plan
+  if (!(await setEntries(dPerson, changes))) return;
+  dDialog.close();
+  render();
+  const n = Object.keys(changes).length;
+  if (n > 1) toast(`${n} Tage eingetragen.`);
+});
+
+// --- Mehrere Tage per Ziehen markieren ----------------------------------------
+let drag = null;      // { pid, start, end, moved }
+let selection = null; // { pid, days }
+let anchor = null;    // zuletzt angeklickter Tag, Ausgangspunkt für Shift-Klick
+const cellDay = (el) => { const [pid, day] = el.dataset.openDay.split(":"); return { pid, day: Number(day) }; };
+const range = (a, b) => { const r = []; for (let d = Math.min(a, b); d <= Math.max(a, b); d++) r.push(d); return r; };
+function paint(pid, days) {
+  document.querySelectorAll(".picked").forEach((el) => el.classList.remove("picked"));
+  for (const d of days) document.querySelectorAll(`[data-open-day="${pid}:${d}"]`).forEach((el) => el.classList.add("picked"));
+}
+// Nur Tage mit Plan oder Eintrag zählen, freie Tage der Person bleiben frei.
+function selectableRows() {
+  const p = findPerson(selection.pid);
+  return view(p, sel.year, sel.month).rows.filter((r) => selection.days.includes(r.day));
+}
+function clearSelection() {
+  selection = null;
+  paint("", []);
+  $("#selbar").hidden = true;
+}
+$("#page").addEventListener("pointerdown", (e) => {
+  const el = e.target.closest("[data-open-day]");
+  if (!el || e.button !== 0) return;
+  const { pid, day } = cellDay(el);
+  if (e.shiftKey || e.ctrlKey || e.metaKey) {
+    e.preventDefault();
+    swallowClick = true;
+    let days;
+    if (e.shiftKey && anchor?.pid === pid) days = range(anchor.day, day);
+    else if (selection?.pid === pid) days = selection.days.includes(day) ? selection.days.filter((d) => d !== day) : [...selection.days, day];
+    else days = [day];
+    if (!e.shiftKey || anchor?.pid !== pid) anchor = { pid, day };
+    return showSelection(pid, days.sort((a, b) => a - b));
+  }
+  if (selection) clearSelection();
+  anchor = { pid, day };
+  drag = { pid, start: day, end: day, moved: false };
+});
+$("#page").addEventListener("pointerover", (e) => {
+  if (!drag) return;
+  const el = e.target.closest(`[data-open-day^="${drag.pid}:"]`);
+  if (!el) return;
+  const { day } = cellDay(el);
+  if (day === drag.end) return;
+  drag.end = day;
+  drag.moved = true;
+  paint(drag.pid, range(drag.start, drag.end));
+});
+document.addEventListener("pointerup", () => {
+  if (!drag) return;
+  const d = drag;
+  drag = null;
+  if (!d.moved) return;
+  swallowClick = true; // kein Dialog nach dem Ziehen
+  showSelection(d.pid, range(d.start, d.end));
+});
+function showSelection(pid, days) {
+  selection = { pid, days };
+  paint(pid, days);
+  if (!days.length) return clearSelection();
+  const rows = selectableRows();
+  if (!rows.length) { clearSelection(); return toast("An den markierten Tagen arbeitet die Person nicht.", { error: true }); }
+  const p = findPerson(pid);
+  const first = rows[0], last = rows[rows.length - 1];
+  const span = first === last ? `${pad(first.day)}.${pad(sel.month)}.` : `${pad(first.day)}.–${pad(last.day)}.${pad(sel.month)}.`;
+  $("#selbar-label").textContent = `${p.name.split(" ")[0]} · ${rows.length} ${rows.length === 1 ? "Tag" : "Tage"} (${span})`;
+  $("#selbar-label").title = p.name;
+  $("#selbar").hidden = false;
+}
+document.addEventListener("pointerdown", (e) => {
+  if (selection && !e.target.closest("#selbar, [data-open-day]")) clearSelection();
+});
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && selection && !document.querySelector("dialog[open]")) clearSelection(); });
+$("#selbar").addEventListener("click", async (e) => {
+  const b = e.target.closest("[data-mark]");
+  if (!b || !selection) return;
+  const kind = b.dataset.mark;
+  if (kind === "cancel") return clearSelection();
+  const rows = selectableRows();
+  const changes = {};
+  for (const r of rows) changes[r.day] = kind === "reset" ? null : { start: "", end: "", code: kind, note: r.note };
+  const pid = selection.pid;
+  clearSelection();
+  if (!(await setEntries(pid, changes))) return;
+  render();
+  toast(kind === "reset" ? `${rows.length} Tage auf den Plan zurückgesetzt.` : `${rows.length} Tage als ${AZ.CODES[kind]} eingetragen.`);
+});
+
+// --- Start -------------------------------------------------------------------
+async function waitForApi() {
+  for (let i = 0; i < 100; i++) {
+    const a = window.go?.main?.App;
+    if (a) return a;
+    await new Promise((r) => setTimeout(r, 30));
+  }
+  return null;
+}
+(async () => {
+  api = await waitForApi();
+  if (!api) {
+    $("#page").innerHTML = `<div class="page-top"><div class="page-head"><h1>Stundenzettel</h1></div></div><p>Diese Seite funktioniert nur im Programm Stundenzettel.</p>`;
+    return;
+  }
+  try {
+    defaultOutputDir = await api.DefaultOutputDir();
+    appVersion = await api.Version();
+    const raw = await api.LoadSettings();
+    if (raw) {
+      const data = JSON.parse(raw);
+      settings = {
+        ...DEFAULT_SETTINGS,
+        ...data,
+        version: 2,
+        people: (data.people || []).map((p) => AZ.normalizePerson(p, newId)),
+        entries: data.entries || {},
+      };
+    }
+  } catch (e) {
+    $("#page").innerHTML = `<div class="page-top"><div class="page-head"><h1>Stundenzettel</h1></div></div><p>Die Einstellungen konnten nicht geladen werden: ${esc(e)}</p>`;
+    return;
+  }
+  render();
+  if (settings.updateCheck) checkUpdate({ quiet: true });
+})();
+</script>
+</body>
+</html>

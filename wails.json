@@ -1,0 +1,15 @@
+{
+  "$schema": "https://wails.io/schemas/config.v2.json",
+  "name": "Stundenzettel",
+  "outputfilename": "Stundenzettel",
+  "frontend:install": "",
+  "frontend:build": "node build.mjs",
+  "frontend:dev:watcher": "",
+  "frontend:dev:serverUrl": "",
+  "info": {
+    "companyName": "Torben Buck",
+    "productName": "Stundenzettel",
+    "productVersion": "1.0.0",
+    "comments": "Dienstplan und Stundenzettel"
+  }
+}
