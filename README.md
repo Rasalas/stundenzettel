@@ -89,13 +89,9 @@ Den Mindestlohn für neue Jahre in `frontend/src/core.js` nachtragen.
 
 ## Release
 
-Einmalig einrichten:
+Ein Tag `vX.Y.Z` startet den Release-Workflow. Er wartet in der Umgebung `release` auf deine Freigabe, baut dann `Stundenzettel.exe`, signiert sie mit dem Secret `UPDATE_SIGNING_KEY` und legt ein Release mit `Stundenzettel.exe` und `Stundenzettel.exe.sig` an.
 
-1. `go run ./cmd/updatesign keygen` ausführen.
-2. Den öffentlichen Schlüssel in `update_key.go` eintragen und committen.
-3. Im Repository unter *Settings → Environments* die Umgebung `release` anlegen, dich als *Required reviewer* eintragen und dort das Secret `UPDATE_SIGNING_KEY` mit dem geheimen Schlüssel hinterlegen. Den geheimen Schlüssel sonst nirgends speichern.
-
-Danach erzeugt jedes Tag `vX.Y.Z` nach deiner Freigabe ein Release mit `Stundenzettel.exe` und `Stundenzettel.exe.sig`.
+Der öffentliche Schlüssel steht in `update_key.go`. Ein neuer Schlüssel (`go run ./cmd/updatesign keygen -write update_key.go`) heißt: Bereits installierte Programme nehmen keine automatischen Updates mehr an und müssen einmal von Hand aktualisiert werden.
 
 ## Lizenz
 
