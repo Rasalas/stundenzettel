@@ -15,12 +15,18 @@ import (
 	wruntime "github.com/wailsapp/wails/v2/pkg/runtime"
 )
 
-const settingsFile = "einstellungen.json"
+const (
+	dbFile     = "stundenzettel.db"
+	legacyFile = "einstellungen.json" // Speicherformat vor der Datenbank
+)
 
 // App sind die Funktionen, die die Oberfläche aufruft.
 type App struct {
-	ctx     context.Context
-	dataDir string // Dokumente\Stundenzettel
+	ctx           context.Context
+	dataDir       string // Dokumente\Stundenzettel
+	store         *Store
+	storeErr      error
+	legacyPending bool // einstellungen.json geladen, wird nach dem ersten Speichern umbenannt
 }
 
 func NewApp() *App { return &App{} }
@@ -42,20 +48,79 @@ func (a *App) startup(ctx context.Context) {
 
 func (a *App) DataDir() string { return a.dataDir }
 
-// LoadSettings liefert die gespeicherten Einstellungen oder "" beim ersten Start.
-func (a *App) LoadSettings() (string, error) {
-	b, err := os.ReadFile(filepath.Join(a.dataDir, settingsFile))
-	if errors.Is(err, fs.ErrNotExist) {
-		return "", nil
+func (a *App) openStore() (*Store, error) {
+	if a.store == nil && a.storeErr == nil {
+		a.store, a.storeErr = OpenStore(filepath.Join(a.dataDir, dbFile))
 	}
+	return a.store, a.storeErr
+}
+
+func (a *App) shutdown(ctx context.Context) {
+	if a.store != nil {
+		a.store.Close()
+	}
+}
+
+// LoadSettings liefert den gespeicherten Zustand als JSON.
+// Ist die Datenbank leer, kommt einmalig die alte einstellungen.json; die Oberfläche
+// bringt sie ins aktuelle Format und speichert sie dann in die Datenbank.
+func (a *App) LoadSettings() (string, error) {
+	st, err := a.openStore()
+	if err != nil {
+		return "", err
+	}
+	if empty, err := st.Empty(); err != nil {
+		return "", err
+	} else if empty {
+		b, err := os.ReadFile(filepath.Join(a.dataDir, legacyFile))
+		if errors.Is(err, fs.ErrNotExist) {
+			return "", nil
+		}
+		if err != nil {
+			return "", err
+		}
+		a.legacyPending = true
+		return string(b), nil
+	}
+	state, err := st.Load()
+	if err != nil {
+		return "", err
+	}
+	b, err := json.Marshal(state)
 	return string(b), err
 }
 
-func (a *App) SaveSettings(data string) error {
-	if !json.Valid([]byte(data)) {
-		return errors.New("Einstellungen sind kein gültiges JSON")
+// NeedsMigration meldet, dass LoadSettings die alte einstellungen.json geliefert hat.
+func (a *App) NeedsMigration() bool { return a.legacyPending }
+
+// SaveSettings speichert den ganzen Zustand und liefert ihn mit Zeitstempeln zurück.
+func (a *App) SaveSettings(data string) (string, error) {
+	st, err := a.openStore()
+	if err != nil {
+		return "", err
 	}
-	return writeFileAtomic(filepath.Join(a.dataDir, settingsFile), []byte(data))
+	var state State
+	if err := json.Unmarshal([]byte(data), &state); err != nil {
+		return "", fmt.Errorf("Daten ungültig: %w", err)
+	}
+	if err := st.Save(state); err != nil {
+		return "", err
+	}
+	if a.legacyPending {
+		a.legacyPending = false
+		old := filepath.Join(a.dataDir, legacyFile)
+		os.Rename(old, old+".übernommen")
+	}
+	return a.LoadSettings()
+}
+
+// History liefert die Änderungen an einem Tag.
+func (a *App) History(personID, month string, day int) ([]LogEntry, error) {
+	st, err := a.openStore()
+	if err != nil {
+		return nil, err
+	}
+	return st.History(personID, month, day)
 }
 
 type WriteResult struct {

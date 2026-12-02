@@ -105,22 +105,6 @@ func TestWriteSheetsCustomFolder(t *testing.T) {
 	}
 }
 
-func TestSettingsRoundtrip(t *testing.T) {
-	app := &App{dataDir: t.TempDir()}
-	if s, err := app.LoadSettings(); s != "" || err != nil {
-		t.Fatalf("empty: %q %v", s, err)
-	}
-	if err := app.SaveSettings("{nope"); err == nil {
-		t.Fatal("invalid JSON accepted")
-	}
-	if err := app.SaveSettings(`{"people":[]}`); err != nil {
-		t.Fatal(err)
-	}
-	if s, _ := app.LoadSettings(); s != `{"people":[]}` {
-		t.Fatalf("got %q", s)
-	}
-}
-
 func TestSheetFileName(t *testing.T) {
 	if got := sheetFileName(SheetRequest{Name: `A/B: "C"`, Year: 2027, Month: 1}); got != "2027-01 AB C" {
 		t.Fatalf("got %q", got)

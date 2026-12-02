@@ -34,10 +34,12 @@ Die Datei ist nicht mit einem kostenpflichtigen Zertifikat signiert. Beim ersten
 
 Alles liegt in `Dokumente\Stundenzettel`:
 
-- `einstellungen.json`: Personen, Arbeitszeiten, Einträge, Einstellungen
+- `stundenzettel.db`: SQLite-Datenbank mit Personen, Arbeitszeiten, Einträgen und Einstellungen
 - `Zettel\<Jahr>\<Jahr>-<Monat> <Name>.pdf`: gespeicherte Zettel (Speicherort in den Einstellungen änderbar)
 
-Vorhandene Zettel werden nur nach Rückfrage überschrieben, weil sie schon unterschrieben sein können. Personen lassen sich als JSON exportieren und importieren, ein Beispiel liegt in [`beispiel/personen.json`](beispiel/personen.json). Wochentage dürfen dort als `"Mo"`, `"Di"` … stehen.
+Jede Änderung an einem Tag wird mit Zeitpunkt und altem und neuem Wert protokolliert, auch nach dem Löschen einer Person. Im Tagesdialog steht, wann zuletzt geändert wurde. So lässt sich belegen, dass Abweichungen rechtzeitig eingetragen wurden.
+
+Vorhandene Zettel werden nur nach Rückfrage überschrieben, weil sie schon unterschrieben sein können. Personen lassen sich als JSON exportieren und importieren, ein Beispiel liegt in [`beispiel/personen.json`](beispiel/personen.json). Wochentage dürfen dort als `"Mo"`, `"Di"` … stehen. Zur Sicherung reicht es, den Ordner zu kopieren, während das Programm geschlossen ist.
 
 ## Eigene Excel-Vorlage
 
@@ -64,7 +66,7 @@ Das Programm fragt beim Start bei GitHub nach einer neueren Version (abschaltbar
 Voraussetzungen: Go, Node und die Wails-CLI (`go install github.com/wailsapp/wails/v2/cmd/wails@v2.17.1`).
 
 ```sh
-go test ./...                            # PDF, Excel, Dateien, Updates
+go test ./...                            # Speicher, PDF, Excel, Dateien, Updates
 node --test frontend/core.test.cjs       # Dienstplan-Berechnung
 wails dev                                # Programm mit Live-Reload
 wails build -platform windows/amd64      # build/bin/Stundenzettel.exe, auch vom Mac oder Linux aus
@@ -75,6 +77,7 @@ Mit `STUNDENZETTEL_DIR=/pfad` nutzt das Programm einen anderen Datenordner.
 | Datei | Inhalt |
 |---|---|
 | `main.go`, `app.go` | Fenster und Funktionen für die Oberfläche |
+| `store.go` | SQLite-Speicher mit Änderungsprotokoll |
 | `sheet.go`, `pdf.go` | Zettel-Inhalt und PDF |
 | `excel.go` | Füllen einer eigenen Excel-Vorlage |
 | `update.go`, `update_key.go` | Update-Prüfung und signierte Selbstaktualisierung |

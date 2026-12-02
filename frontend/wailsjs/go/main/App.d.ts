@@ -14,15 +14,19 @@ export function DefaultOutputDir():Promise<string>;
 
 export function ExportFile(arg1:string):Promise<string>;
 
+export function History(arg1:string,arg2:string,arg3:number):Promise<Array<main.LogEntry>>;
+
 export function ImportFile():Promise<string>;
 
 export function InstallUpdate():Promise<void>;
 
 export function LoadSettings():Promise<string>;
 
+export function NeedsMigration():Promise<boolean>;
+
 export function OpenFolder(arg1:string):Promise<void>;
 
-export function SaveSettings(arg1:string):Promise<void>;
+export function SaveSettings(arg1:string):Promise<string>;
 
 export function Version():Promise<string>;
 

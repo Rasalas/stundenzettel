@@ -26,6 +26,10 @@ export function ExportFile(arg1) {
   return window['go']['main']['App']['ExportFile'](arg1);
 }
 
+export function History(arg1, arg2, arg3) {
+  return window['go']['main']['App']['History'](arg1, arg2, arg3);
+}
+
 export function ImportFile() {
   return window['go']['main']['App']['ImportFile']();
 }
@@ -36,6 +40,10 @@ export function InstallUpdate() {
 
 export function LoadSettings() {
   return window['go']['main']['App']['LoadSettings']();
+}
+
+export function NeedsMigration() {
+  return window['go']['main']['App']['NeedsMigration']();
 }
 
 export function OpenFolder(arg1) {

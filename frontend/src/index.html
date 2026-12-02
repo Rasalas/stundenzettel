@@ -382,6 +382,7 @@ legend { font-size: 13px; color: var(--muted); margin-bottom: 6px; padding: 0; }
         <select id="d-day" name="day"></select>
       </div>
       <p class="muted small" id="d-plan"></p>
+      <details class="small muted" id="d-history" hidden><summary></summary><ul></ul></details>
       <div class="grid2">
         <div class="field">
           <label for="d-start">Beginn</label>
@@ -489,11 +490,23 @@ const sel = { year: today.getFullYear() + (today.getMonth() === 11 ? 1 : 0), mon
 const people = () => settings.people;
 const findPerson = (id) => settings.people.find((p) => p.id === id);
 
+// Gespeicherter Zustand → Arbeitsstand der Oberfläche (ältere Formate werden dabei angepasst).
+function applyState(raw) {
+  const data = raw ? JSON.parse(raw) : {};
+  settings = {
+    ...DEFAULT_SETTINGS,
+    ...data,
+    version: 2,
+    people: (data.people || []).map((p) => AZ.normalizePerson(p, newId)),
+    entries: data.entries || {},
+  };
+}
 async function persist(mutate) {
   const before = JSON.stringify(settings);
   mutate();
   try {
-    await api.SaveSettings(JSON.stringify(settings, null, 2));
+    // Die Datenbank liefert den Stand mit Änderungszeitpunkten zurück.
+    applyState(await api.SaveSettings(JSON.stringify(settings)));
     return true;
   } catch (e) {
     settings = JSON.parse(before);
@@ -1347,6 +1360,28 @@ let dPerson = null;
 const dDialog = formDialog($("#day-dialog"), dForm, () => (dDay === null ? DF.day : DF.start));
 DF.code.innerHTML = `<option value="">–</option>` + Object.entries(AZ.CODES).map(([k, l]) => `<option value="${k}">${k} – ${l}</option>`).join("");
 
+// Änderungsprotokoll eines Tages: wann was eingetragen wurde (Nachweis der 7-Tage-Frist).
+const when = (iso) => new Date(iso).toLocaleString("de-DE", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
+function describeEntry(e) {
+  if (!e) return "Plan";
+  const parts = [];
+  if (e.start && e.end) parts.push(`${e.start}–${e.end}`);
+  if (e.code) parts.push(AZ.CODES[e.code]);
+  if (e.note) parts.push(`„${e.note}“`);
+  return parts.join(", ") || "nicht gearbeitet";
+}
+async function showHistory(pid, day) {
+  const box = $("#d-history");
+  box.hidden = true;
+  box.open = false;
+  let log = [];
+  try { log = await api.History(pid, AZ.monthKey(sel.year, sel.month), day); } catch (e) { return; }
+  if (!log.length || dDay !== day) return;
+  box.querySelector("summary").textContent = `Zuletzt geändert am ${when(log[log.length - 1].at)}${log.length > 1 ? ` · ${log.length} Änderungen` : ""}`;
+  box.querySelector("ul").innerHTML = log.map((l) => `<li>${when(l.at)}: ${esc(describeEntry(l.before))} → ${esc(describeEntry(l.after))}</li>`).join("");
+  box.hidden = false;
+}
+
 // day: Tag des Monats, null = Tag wählen. Ein Tag ohne Zeile wird als neuer Tag vorausgewählt.
 function openDay(day, personId = current.id) {
   const p = findPerson(personId);
@@ -1355,6 +1390,7 @@ function openDay(day, personId = current.id) {
   let preselect = null;
   if (day !== null && !v.rows.some((r) => r.day === day)) { preselect = day; day = null; }
   dDay = day;
+  $("#d-history").hidden = true;
   dForm.reset();
   clearErrors(dForm);
   $("#d-day-field").hidden = day !== null;
@@ -1371,6 +1407,7 @@ function openDay(day, personId = current.id) {
     const r = v.rows.find((x) => x.day === day);
     $("#day-dialog-title").textContent = `${p.name}, ${dayLabel(r.weekday, day, sel.month)}`;
     $("#d-plan").textContent = r.plan ? `Plan: ${AZ.formatTime(r.plan.start)}–${AZ.formatTime(r.plan.end)} (${dur(r.plan.minutes)})` : "Kein Plan für diesen Tag.";
+    showHistory(p.id, day);
     DF.start.value = r.actual ? hhmm(r.actual.start) : "";
     DF.end.value = r.actual ? hhmm(r.actual.end) : "";
     DF.code.value = r.code;
@@ -1531,16 +1568,9 @@ async function waitForApi() {
     defaultOutputDir = await api.DefaultOutputDir();
     appVersion = await api.Version();
     const raw = await api.LoadSettings();
-    if (raw) {
-      const data = JSON.parse(raw);
-      settings = {
-        ...DEFAULT_SETTINGS,
-        ...data,
-        version: 2,
-        people: (data.people || []).map((p) => AZ.normalizePerson(p, newId)),
-        entries: data.entries || {},
-      };
-    }
+    applyState(raw);
+    // Eine alte einstellungen.json kommt nur einmal; jetzt in die Datenbank übernehmen.
+    if ((await api.NeedsMigration()) && !(await persist(() => {}))) return;
   } catch (e) {
     $("#page").innerHTML = `<div class="page-top"><div class="page-head"><h1>Stundenzettel</h1></div></div><p>Die Einstellungen konnten nicht geladen werden: ${esc(e)}</p>`;
     return;
