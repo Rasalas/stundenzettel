@@ -85,7 +85,15 @@ Den Mindestlohn für neue Jahre in `frontend/src/core.js` nachtragen.
 
 ## Release
 
-Ein Tag `vX.Y.Z` startet den Release-Workflow. Er wartet in der Umgebung `release` auf deine Freigabe, baut dann `Stundenzettel.exe`, signiert sie mit dem Secret `UPDATE_SIGNING_KEY` und legt ein Release mit `Stundenzettel.exe` und `Stundenzettel.exe.sig` an.
+```sh
+make hooks         # einmalig: Commit-Nachrichten als Conventional Commits prüfen
+make release-dry   # zeigt die nächste Version und die Release-Notes
+make release       # taggt, pusht, gibt das Deployment frei und wartet auf das Release
+```
+
+Die Version ergibt sich aus den Commits seit dem letzten Tag: `feat` erhöht die Minor-, `fix` und `perf` die Patch-Version, `feat!:` oder eine Fußzeile `BREAKING CHANGE:` die Major-Version. Andere Typen (`chore`, `docs`, `ci`, `refactor` …) lösen allein kein Release aus. Die Release-Notes stehen im Tag und werden ins GitHub-Release übernommen.
+
+Der Workflow läuft in der Umgebung `release`, die eine Freigabe verlangt; `make release` erteilt sie für dich (`-no-approve` lässt das weg). Er baut `Stundenzettel.exe`, signiert sie mit dem Secret `UPDATE_SIGNING_KEY` und legt das Release mit `Stundenzettel.exe` und `Stundenzettel.exe.sig` an.
 
 Der öffentliche Schlüssel steht in `update_key.go`. Ein neuer Schlüssel (`go run ./cmd/updatesign keygen -write update_key.go`) heißt: Bereits installierte Programme nehmen keine automatischen Updates mehr an und müssen einmal von Hand aktualisiert werden.
 
