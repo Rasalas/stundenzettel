@@ -110,3 +110,21 @@ func TestSheetFileName(t *testing.T) {
 		t.Fatalf("got %q", got)
 	}
 }
+
+func TestSheetRowsDeductExplicitBreak(t *testing.T) {
+	req := SheetRequest{Year: 2027, Month: 1, Days: []SheetDay{{Day: 8, Start: ptr(480), End: ptr(960), BreakMinutes: 30}}}
+	rows, total, err := sheetRows(req)
+	if err != nil || total != 450 || rows[7].Start != "8:00" || rows[7].End != "16:00" || rows[7].Duration != "7:30" || rows[7].Break != "30 Min." {
+		t.Fatalf("rows[7]=%+v, total=%d, err=%v", rows[7], total, err)
+	}
+	for _, invalid := range []int{-1, 480, 481} {
+		req.Days[0].BreakMinutes = invalid
+		if _, _, err := sheetRows(req); err == nil {
+			t.Fatalf("accepted pause of %d", invalid)
+		}
+	}
+	req.Days[0] = SheetDay{Day: 8, BreakMinutes: 30}
+	if _, _, err := sheetRows(req); err == nil {
+		t.Fatal("accepted pause without times")
+	}
+}

@@ -401,6 +401,10 @@ legend { font-size: 13px; color: var(--muted); margin-bottom: 6px; padding: 0; }
         </div>
       </div>
       <div class="field">
+        <label for="d-break">Pause (Minuten)</label>
+        <input id="d-break" name="breakMinutes" type="number" min="0" max="1439" step="1" inputmode="numeric" placeholder="Keine Pause">
+      </div>
+      <div class="field">
         <label for="d-code">Kürzel</label>
         <select id="d-code" name="code"></select>
         <div class="hint">Beginn und Ende leer lassen, wenn nicht gearbeitet wurde.</div>
@@ -1095,7 +1099,7 @@ async function saveSheets(list, months, label, button) {
       const v = view(p, sel.year, m);
       if (v.error) return toast(`Nicht gespeichert. ${p.name}, ${MONTHS[m - 1]}: ${v.warnings[0]}`, { error: true });
       const days = v.rows.filter((r) => r.actual || r.code || r.note).map((r) => ({
-        day: r.day, start: r.actual ? r.actual.start : null, end: r.actual ? r.actual.end : null, code: r.code, note: r.note,
+        day: r.day, start: r.actual ? r.actual.start : null, end: r.actual ? r.actual.end : null, breakMinutes: r.breakMinutes, code: r.code, note: r.note,
       }));
       if (days.length) requests.push({ company: settings.company, name: p.name, persNr: p.persNr, year: sel.year, month: m, days });
     }
@@ -1399,6 +1403,7 @@ function describeEntry(e) {
   if (!e) return "Plan";
   const parts = [];
   if (e.start && e.end) parts.push(`${e.start}–${e.end}`);
+  if (e.breakMinutes) parts.push(`Pause ${e.breakMinutes} Min.`);
   if (e.code) parts.push(AZ.CODES[e.code]);
   if (e.note) parts.push(`„${e.note}“`);
   return parts.join(", ") || "nicht gearbeitet";
@@ -1444,6 +1449,7 @@ function openDay(day, personId = current.id) {
     DF.start.value = r.actual ? hhmm(r.actual.start) : "";
     DF.end.value = r.actual ? hhmm(r.actual.end) : "";
     DF.code.value = r.code;
+    DF.breakMinutes.value = r.breakMinutes || "";
     DF.note.value = r.note;
     $("#d-reset").hidden = !r.corrected;
     $("#d-reset").textContent = r.plan ? "Plan wiederherstellen" : "Tag entfernen";
@@ -1476,10 +1482,15 @@ dForm.addEventListener("submit", async (e) => {
   e.preventDefault();
   clearErrors(dForm);
   const day = dDay ?? Number(DF.day.value);
-  const entry = { start: DF.start.value, end: DF.end.value, code: DF.code.value, note: DF.note.value.trim() };
+  const entry = { start: DF.start.value, end: DF.end.value, breakMinutes: Number(DF.breakMinutes.value || 0), code: DF.code.value, note: DF.note.value.trim() };
   const errors = [];
   if (!!entry.start !== !!entry.end) errors.push([entry.start ? DF.end : DF.start, "Bitte Beginn und Ende eintragen oder beide leer lassen."]);
   else if (entry.start && AZ.parseTime(entry.end) <= AZ.parseTime(entry.start)) errors.push([DF.end, "Das Ende muss nach dem Beginn liegen."]);
+  if (DF.breakMinutes.validity.badInput || !Number.isInteger(entry.breakMinutes) || entry.breakMinutes < 0) {
+    errors.push([DF.breakMinutes, "Bitte ganze Minuten ab 0 eintragen."]);
+  } else if (entry.breakMinutes > 0 && (!entry.start || !entry.end || entry.breakMinutes >= AZ.parseTime(entry.end) - AZ.parseTime(entry.start))) {
+    errors.push([DF.breakMinutes, "Die Pause muss kürzer als die Zeit zwischen Beginn und Ende sein."]);
+  }
   if (dDay === null && !entry.start && !entry.code && !entry.note) errors.push([DF.start, "Bitte Zeiten, ein Kürzel oder eine Bemerkung eintragen."]);
   if (errors.length) return showErrors(errors);
   const rows = view(findPerson(dPerson), sel.year, sel.month).rows;

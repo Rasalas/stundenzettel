@@ -172,3 +172,18 @@ func TestDATEVTemplateFile(t *testing.T) {
 		}
 	}
 }
+
+func TestBuildSheetBreakAndDuration(t *testing.T) {
+	req := SheetRequest{Year: 2027, Month: 1, Days: []SheetDay{{Day: 8, Start: ptr(480), End: ptr(960), BreakMinutes: 30, Note: "Test"}}}
+	data, err := BuildSheet(datevLikeTemplate(t), DATEVTemplateMap(), req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	f, get := cells(t, data)
+	defer f.Close()
+	for c, v := range map[string]string{"C18": "8:00", "E18": "16:00", "F18": "7:30", "H18": "Pause 30 Min. · Test", "F43": "7:30"} {
+		if got := get(c); got != v {
+			t.Errorf("%s = %q, want %q", c, got, v)
+		}
+	}
+}

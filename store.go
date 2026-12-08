@@ -48,15 +48,16 @@ type DayTime struct {
 }
 
 type Entry struct {
-	Start     string `json:"start"`
-	End       string `json:"end"`
-	Code      string `json:"code"`
-	Note      string `json:"note"`
-	ChangedAt string `json:"changedAt,omitempty"` // vom Speicher gesetzt
+	Start        string `json:"start"`
+	End          string `json:"end"`
+	BreakMinutes int    `json:"breakMinutes,omitempty"`
+	Code         string `json:"code"`
+	Note         string `json:"note"`
+	ChangedAt    string `json:"changedAt,omitempty"` // vom Speicher gesetzt
 }
 
 func (e Entry) sameContent(o Entry) bool {
-	return e.Start == o.Start && e.End == o.End && e.Code == o.Code && e.Note == o.Note
+	return e.Start == o.Start && e.End == o.End && e.BreakMinutes == o.BreakMinutes && e.Code == o.Code && e.Note == o.Note
 }
 
 const schema = `
@@ -79,6 +80,7 @@ CREATE TABLE IF NOT EXISTS entries (
 	person_id TEXT NOT NULL REFERENCES people(id) ON DELETE CASCADE,
 	month TEXT NOT NULL, day INTEGER NOT NULL,
 	start_time TEXT NOT NULL DEFAULT '', end_time TEXT NOT NULL DEFAULT '',
+	break_minutes INTEGER NOT NULL DEFAULT 0,
 	code TEXT NOT NULL DEFAULT '', note TEXT NOT NULL DEFAULT '', changed_at TEXT NOT NULL,
 	PRIMARY KEY (person_id, month, day)
 );
@@ -106,6 +108,16 @@ func OpenStore(path string) (*Store, error) {
 	if _, err := db.Exec(schema); err != nil {
 		db.Close()
 		return nil, fmt.Errorf("Datenbank: %w", err)
+	}
+	// Ältere Datenbanken behalten alle Einträge und bekommen 0 Minuten Pause.
+	var breakColumn int
+	err = db.QueryRow(`SELECT count(*) FROM pragma_table_info('entries') WHERE name = 'break_minutes'`).Scan(&breakColumn)
+	if err == nil && breakColumn == 0 {
+		_, err = db.Exec(`ALTER TABLE entries ADD COLUMN break_minutes INTEGER NOT NULL DEFAULT 0`)
+	}
+	if err != nil {
+		db.Close()
+		return nil, fmt.Errorf("Pausenfeld in der Datenbank: %w", err)
 	}
 	return &Store{db: db, now: time.Now}, nil
 }
@@ -238,7 +250,7 @@ type entryKey struct {
 
 func (s *Store) entries() (map[entryKey]Entry, error) {
 	out := map[entryKey]Entry{}
-	rows, err := s.db.Query(`SELECT person_id, month, day, start_time, end_time, code, note, changed_at FROM entries`)
+	rows, err := s.db.Query(`SELECT person_id, month, day, start_time, end_time, break_minutes, code, note, changed_at FROM entries`)
 	if err != nil {
 		return nil, err
 	}
@@ -246,7 +258,7 @@ func (s *Store) entries() (map[entryKey]Entry, error) {
 	for rows.Next() {
 		var k entryKey
 		var e Entry
-		if err := rows.Scan(&k.person, &k.month, &k.day, &e.Start, &e.End, &e.Code, &e.Note, &e.ChangedAt); err != nil {
+		if err := rows.Scan(&k.person, &k.month, &k.day, &e.Start, &e.End, &e.BreakMinutes, &e.Code, &e.Note, &e.ChangedAt); err != nil {
 			return nil, err
 		}
 		out[k] = e
@@ -331,6 +343,13 @@ func (s *Store) Save(st State) (err error) {
 				if convErr != nil {
 					return fmt.Errorf("Tag %q ungültig", dayStr)
 				}
+				if e.BreakMinutes != 0 {
+					start, startErr := time.Parse("15:04", e.Start)
+					end, endErr := time.Parse("15:04", e.End)
+					if e.BreakMinutes < 0 || startErr != nil || endErr != nil || e.BreakMinutes >= int(end.Sub(start)/time.Minute) {
+						return fmt.Errorf("Tag %d: Pause muss kürzer als die Zeit zwischen Beginn und Ende sein", day)
+					}
+				}
 				next[entryKey{pid, month, day}] = e
 			}
 		}
@@ -363,14 +382,14 @@ func (s *Store) Save(st State) (err error) {
 			}
 			err = logChange(k, &before, nil)
 		case !hadBefore && hasAfter:
-			if _, err = tx.Exec(`INSERT INTO entries(person_id, month, day, start_time, end_time, code, note, changed_at) VALUES(?, ?, ?, ?, ?, ?, ?, ?)`,
-				k.person, k.month, k.day, after.Start, after.End, after.Code, after.Note, now); err != nil {
+			if _, err = tx.Exec(`INSERT INTO entries(person_id, month, day, start_time, end_time, break_minutes, code, note, changed_at) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+				k.person, k.month, k.day, after.Start, after.End, after.BreakMinutes, after.Code, after.Note, now); err != nil {
 				return err
 			}
 			err = logChange(k, nil, &after)
 		case !before.sameContent(after):
-			if _, err = tx.Exec(`UPDATE entries SET start_time = ?, end_time = ?, code = ?, note = ?, changed_at = ? WHERE person_id = ? AND month = ? AND day = ?`,
-				after.Start, after.End, after.Code, after.Note, now, k.person, k.month, k.day); err != nil {
+			if _, err = tx.Exec(`UPDATE entries SET start_time = ?, end_time = ?, break_minutes = ?, code = ?, note = ?, changed_at = ? WHERE person_id = ? AND month = ? AND day = ?`,
+				after.Start, after.End, after.BreakMinutes, after.Code, after.Note, now, k.person, k.month, k.day); err != nil {
 				return err
 			}
 			err = logChange(k, &before, &after)
@@ -403,7 +422,7 @@ func (s *Store) Save(st State) (err error) {
 
 func (s *Store) entriesTx(tx *sql.Tx) (map[entryKey]Entry, error) {
 	out := map[entryKey]Entry{}
-	rows, err := tx.Query(`SELECT person_id, month, day, start_time, end_time, code, note, changed_at FROM entries`)
+	rows, err := tx.Query(`SELECT person_id, month, day, start_time, end_time, break_minutes, code, note, changed_at FROM entries`)
 	if err != nil {
 		return nil, err
 	}
@@ -411,7 +430,7 @@ func (s *Store) entriesTx(tx *sql.Tx) (map[entryKey]Entry, error) {
 	for rows.Next() {
 		var k entryKey
 		var e Entry
-		if err := rows.Scan(&k.person, &k.month, &k.day, &e.Start, &e.End, &e.Code, &e.Note, &e.ChangedAt); err != nil {
+		if err := rows.Scan(&k.person, &k.month, &k.day, &e.Start, &e.End, &e.BreakMinutes, &e.Code, &e.Note, &e.ChangedAt); err != nil {
 			return nil, err
 		}
 		out[k] = e
