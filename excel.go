@@ -129,7 +129,14 @@ func BuildSheet(template []byte, m TemplateMap, s SheetRequest) ([]byte, error) 
 			set(at(m.End, row), r.End)
 			set(at(m.Duration, row), r.Duration)
 			set(at(m.Code, row), r.Code)
-			set(at(m.Remark, row), r.Note)
+			remark := r.Note
+			if r.Break != "" {
+				if remark != "" {
+					remark = " · " + remark
+				}
+				remark = "Pause " + r.Break + remark
+			}
+			set(at(m.Remark, row), remark)
 		}
 		for _, c := range extra {
 			set(c, "")

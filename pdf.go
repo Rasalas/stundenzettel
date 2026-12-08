@@ -61,7 +61,7 @@ func BuildPDF(s SheetRequest) ([]byte, error) {
 		pdf.SetXY(left, y)
 		fill := r.Weekend
 		pdf.SetFillColor(242, 242, 242)
-		values := []string{r.Label, r.Start, "", r.End, r.Duration, r.Code, r.Note}
+		values := []string{r.Label, r.Start, r.Break, r.End, r.Duration, r.Code, r.Note}
 		for i, c := range cols {
 			align := "C"
 			if i == 0 || i == len(cols)-1 {

@@ -103,3 +103,20 @@ test("Minijobgrenze", () => {
   assert.equal(AZ.minijobgrenze(2027), 633);
   assert.equal(AZ.minijobgrenze(2030), null);
 });
+
+test("nur eingetragene Pausen kürzen Ist und Bezahlzeit, nicht den Plan", () => {
+  const p = AZ.normalizePerson({ name: "Test", mode: "fest", days: { Fr: { start: "08:00", end: "16:00" } } }, id);
+  const old = AZ.monthView(p, {8: {start: "08:00", end: "16:00", note: "30 Min Pause"}}, 2027, 1);
+  assert.equal(old.actualMin, 2400);
+  const entry = {start: "08:00", end: "16:00", breakMinutes: 30};
+  const v = AZ.monthView(p, {8: entry}, 2027, 1);
+  const row = v.rows.find(r => r.day === 8);
+  assert.deepEqual(row.actual, {start: 480, end: 960, minutes: 450});
+  assert.equal(v.planMin, 2400);
+  assert.equal(v.actualMin, 2370);
+  assert.equal(v.paidMin, 2370);
+  assert.equal(AZ.isNoop(entry, row.plan), false);
+  assert.equal(AZ.isNoop({...entry, breakMinutes: 0}, row.plan), true);
+  const absence = AZ.monthView(p, {8: {...entry, end: "14:00", code: "SU"}}, 2027, 1).rows.find(r => r.day === 8);
+  assert.equal(absence.paidMinutes, 450); // 5:30 Arbeit + 2:00 Urlaub, keine Rückerstattung der Pause
+});

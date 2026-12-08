@@ -158,17 +158,17 @@
         actual = null;
         if (r.entry.start && r.entry.end) {
           const start = parseTime(r.entry.start), end = parseTime(r.entry.end);
-          actual = { start, end, minutes: end - start };
+          actual = { start, end, minutes: end - start - (r.entry.breakMinutes || 0) };
         }
       }
       const code = r.entry?.code || "";
       const worked = actual ? actual.minutes : 0;
-      const paid = worked + (PAID_CODES.has(code) && r.plan ? Math.max(r.plan.minutes - worked, 0) : 0);
+      const paid = worked + (PAID_CODES.has(code) && r.plan ? Math.max(r.plan.minutes - (actual ? actual.end - actual.start : 0), 0) : 0);
       res.actualMin += worked;
       res.paidMin += paid;
       return {
         day: r.day, weekday: r.weekday, plan: r.plan, actual, paidMinutes: paid,
-        code, note: r.entry?.note || "", corrected: !!r.entry,
+        breakMinutes: r.entry?.breakMinutes || 0, code, note: r.entry?.note || "", corrected: !!r.entry,
       };
     });
     return res;
@@ -176,7 +176,7 @@
 
   // Eine Korrektur ohne Abweichung vom Plan ist keine Korrektur.
   function isNoop(entry, planDay) {
-    if (entry.code || entry.note) return false;
+    if (entry.code || entry.note || entry.breakMinutes) return false;
     if (!planDay) return !entry.start && !entry.end;
     return entry.start === formatTime(planDay.start).padStart(5, "0") && entry.end === formatTime(planDay.end).padStart(5, "0");
   }

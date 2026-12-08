@@ -15,11 +15,12 @@ var codeNames = map[string]string{
 }
 
 type SheetDay struct {
-	Day   int    `json:"day"`
-	Start *int   `json:"start"` // Minuten seit Mitternacht, nil = keine Zeit
-	End   *int   `json:"end"`
-	Code  string `json:"code"`
-	Note  string `json:"note"`
+	Day          int    `json:"day"`
+	Start        *int   `json:"start"` // Minuten seit Mitternacht, nil = keine Zeit
+	End          *int   `json:"end"`
+	BreakMinutes int    `json:"breakMinutes,omitempty"`
+	Code         string `json:"code"`
+	Note         string `json:"note"`
 }
 
 type SheetRequest struct {
@@ -33,8 +34,8 @@ type SheetRequest struct {
 
 // sheetRow ist eine Zeile des Zettels, fertig formatiert; leer für Tage nach Monatsende.
 type sheetRow struct {
-	Label, Start, End, Duration, Code, Note string
-	Weekend                                 bool
+	Label, Start, End, Duration, Break, Code, Note string
+	Weekend                                        bool
 }
 
 func clock(min int) string { return fmt.Sprintf("%d:%02d", min/60, min%60) }
@@ -62,12 +63,19 @@ func sheetRows(s SheetRequest) ([31]sheetRow, int, error) {
 		if _, ok := codeNames[d.Code]; d.Code != "" && !ok {
 			return rows, 0, fmt.Errorf("Tag %d: Kürzel %q unbekannt", d.Day, d.Code)
 		}
+		if d.BreakMinutes < 0 || (d.BreakMinutes > 0 && (d.Start == nil || d.BreakMinutes >= *d.End-*d.Start)) {
+			return rows, 0, fmt.Errorf("Tag %d: Pause muss kürzer als die Zeit zwischen Beginn und Ende sein", d.Day)
+		}
 		r := &rows[d.Day-1]
 		if d.Start != nil {
-			r.Start, r.End, r.Duration = clock(*d.Start), clock(*d.End), clock(*d.End-*d.Start)
-			total += *d.End - *d.Start
+			worked := *d.End - *d.Start - d.BreakMinutes
+			r.Start, r.End, r.Duration = clock(*d.Start), clock(*d.End), clock(worked)
+			total += worked
 		}
 		r.Code, r.Note = d.Code, d.Note
+		if d.BreakMinutes > 0 {
+			r.Break = fmt.Sprintf("%d Min.", d.BreakMinutes)
+		}
 	}
 	return rows, total, nil
 }

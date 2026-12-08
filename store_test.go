@@ -1,6 +1,7 @@
 package main
 
 import (
+	"database/sql"
 	"encoding/json"
 	"os"
 	"path/filepath"
@@ -143,5 +144,52 @@ func TestAppMigratesLegacyJSON(t *testing.T) {
 	}
 	if _, err := app.SaveSettings("{nope"); err == nil {
 		t.Fatal("invalid JSON accepted")
+	}
+}
+
+func TestStoreMigratesBreaksAndKeepsHistory(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "existing.db")
+	db, err := sql.Open("sqlite", path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = db.Exec(`CREATE TABLE entries(person_id TEXT NOT NULL, month TEXT NOT NULL, day INTEGER NOT NULL, start_time TEXT, end_time TEXT, code TEXT, note TEXT, changed_at TEXT, PRIMARY KEY(person_id,month,day));
+INSERT INTO entries VALUES('a','2027-01',5,'09:00','12:30','','Wäsche','2027-01-05T10:00:00Z');`)
+	db.Close()
+	if err != nil {
+		t.Fatal(err)
+	}
+	s, err := OpenStore(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	loaded, err := s.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	old := loaded.Entries["a"]["2027-01"]["5"]
+	if old.BreakMinutes != 0 || old.ChangedAt != "2027-01-05T10:00:00Z" || old.Note != "Wäsche" {
+		t.Fatalf("old entry %+v", old)
+	}
+	loaded.People = testState().People
+	entry := old
+	entry.BreakMinutes = 30
+	loaded.Entries["a"]["2027-01"]["5"] = entry
+	if err = s.Save(loaded); err != nil {
+		t.Fatal(err)
+	}
+	loaded, err = s.Load()
+	if err != nil || loaded.Entries["a"]["2027-01"]["5"].BreakMinutes != 30 {
+		t.Fatalf("reload: %+v %v", loaded, err)
+	}
+	h, err := s.History("a", "2027-01", 5)
+	if err != nil || len(h) != 1 || h[0].Before.BreakMinutes != 0 || h[0].After.BreakMinutes != 30 {
+		t.Fatalf("history: %+v %v", h, err)
+	}
+	entry.BreakMinutes = 210
+	loaded.Entries["a"]["2027-01"]["5"] = entry
+	if err = s.Save(loaded); err == nil {
+		t.Fatal("accepted pause equal to shift")
 	}
 }
