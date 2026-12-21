@@ -131,6 +131,10 @@ func BuildPDF(s SheetRequest, logo []byte) ([]byte, error) {
 		return nil, err
 	}
 	s.Name, s.PersNr, s.Company = printable(s.Name), printable(s.PersNr), printable(s.Company)
+	credit := 0
+	for _, d := range s.Days {
+		credit += d.CreditMinutes
+	}
 	period := fmt.Sprintf("%s %d", monthNames[s.Month-1], s.Year)
 	p := sheetPDF{fpdf.New("P", "mm", "A4", "")}
 	p.AddUTF8FontFromBytes("Plex", "", fontRegular)
@@ -214,7 +218,20 @@ func BuildPDF(s SheetRequest, logo []byte) ([]byte, error) {
 				style = "B"
 			}
 			p.font(style, 9, inkText)
-			p.text(x+pad, y, col.w-2*pad, rowHeight, v, col.align)
+			right := col.w - 2*pad
+			if c+1 == durationCol && r.Credit != "" {
+				size := 9.0
+				if v != "" { // teils gearbeitet, teils bezahlt frei: beides nebeneinander
+					size = 7.5
+				}
+				p.font(style, size, inkText)
+				vw := p.GetStringWidth(v)
+				p.text(x+pad, y, right, rowHeight, v, "L")
+				p.font("", size, inkMuted)
+				p.text(x+pad+vw, y, right-vw, rowHeight, r.Credit, "R")
+			} else {
+				p.text(x+pad, y, right, rowHeight, v, col.align)
+			}
 			x += col.w
 		}
 		p.note(x+pad, y, cols[len(cols)-1].w-2*pad, rowHeight, printable(r.Note))
@@ -234,13 +251,23 @@ func BuildPDF(s SheetRequest, logo []byte) ([]byte, error) {
 	for _, c := range cols[:durationCol+1] {
 		sumRight += c.w
 	}
-	p.font("B", 11, inkText)
-	p.text(pageLeft+pad, y+1, 30, 7, "Summe", "L")
-	p.text(sumRight-pad-30, y+1, 30, 7, clock(total), "R")
+	sum := func(y, h float64, style string, size float64, label string, min int) {
+		p.font(style, size, inkText)
+		p.text(pageLeft+pad, y, 30, h, label, "L")
+		p.text(sumRight-pad-30, y, 30, h, clock(min), "R")
+	}
+	if credit == 0 {
+		sum(y+1, 7, "B", 11, "Summe", total)
+	} else {
+		sum(y+0.8, 5, "", 9, "Gearbeitet", total)
+		sum(y+5.6, 6, "B", 11, "Bezahlt", total+credit)
+		p.font("", 8, inkMuted)
+		p.text(pageLeft+pad+18, y+5.8, 60, 6, "mit Krank, Urlaub, Feiertag (in Klammern)", "L")
+	}
 
 	// Der Fuß steht in jedem Monat an derselben Stelle.
 	p.font("", 8, inkText)
-	p.text(pageLeft, 248, bodyWidth, 4, noteLine, "L")
+	p.text(pageLeft, 252, bodyWidth, 4, noteLine, "L")
 
 	const signY = 270.0
 	sign := func(x, w float64, label string) {

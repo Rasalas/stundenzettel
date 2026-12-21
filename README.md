@@ -19,7 +19,7 @@ Für Minijobs und bestimmte Branchen (§ 2a SchwarzArbG, z. B. Gastronomie und B
 
 1. Vor Monatsbeginn den Dienstplan ausdrucken und austeilen.
 2. Abweichungen spätestens nach sieben Tagen eintragen, im Programm oder auf dem Zettel.
-3. Am Monatsende den Zettel neu speichern, von beiden unterschreiben lassen und nach der tatsächlichen Summe abrechnen.
+3. Am Monatsende den Zettel neu speichern, von beiden unterschreiben lassen und nach der bezahlten Summe abrechnen (gearbeitete Stunden plus Krank, Urlaub und Feiertag).
 4. Zettel mindestens zwei Jahre aufbewahren.
 
 Das Programm ist ein Hilfsmittel, keine Rechtsberatung.
