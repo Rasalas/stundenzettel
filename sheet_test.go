@@ -2,8 +2,13 @@ package main
 
 import (
 	"bytes"
+	"encoding/base64"
+	"image"
+	"image/color"
+	"image/png"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -52,14 +57,14 @@ func TestSheetRowsRejectsBadDays(t *testing.T) {
 		{Day: 1, Code: "XY"},
 	}
 	for _, d := range bad {
-		if _, err := BuildPDF(SheetRequest{Name: "X", Year: 2027, Month: 2, Days: []SheetDay{d}}); err == nil {
+		if _, err := BuildPDF(SheetRequest{Name: "X", Year: 2027, Month: 2, Days: []SheetDay{d}}, nil); err == nil {
 			t.Errorf("%+v: expected error", d)
 		}
 	}
 }
 
 func TestBuildPDF(t *testing.T) {
-	data, err := BuildPDF(testRequest())
+	data, err := BuildPDF(testRequest(), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -68,6 +73,44 @@ func TestBuildPDF(t *testing.T) {
 	}
 	if !bytes.HasPrefix(data, []byte("%PDF-")) || bytes.Count(data, []byte("/Type /Page\n")) != 1 {
 		t.Fatalf("expected a one-page PDF, got %d bytes", len(data))
+	}
+}
+
+func testLogo(t *testing.T) string {
+	t.Helper()
+	img := image.NewNRGBA(image.Rect(0, 0, 40, 20))
+	img.Set(3, 3, color.NRGBA{R: 200, A: 120})
+	var buf bytes.Buffer
+	if err := png.Encode(&buf, img); err != nil {
+		t.Fatal(err)
+	}
+	return logoPrefix + base64.StdEncoding.EncodeToString(buf.Bytes())
+}
+
+func TestBuildPDFUnusualText(t *testing.T) {
+	req := testRequest()
+	req.Name, req.Company, req.PersNr = "Małgorzata Ionuț 😀", strings.Repeat("Beherbergung ", 12), ""
+	req.Days[1].Note = "😀 " + strings.Repeat("Wort ", 23)
+	req.Days[2].Note = strings.Repeat("W", 120)
+	if _, err := BuildPDF(req, nil); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestWriteSheetsLogo(t *testing.T) {
+	app := &App{dataDir: t.TempDir()}
+	req := []SheetRequest{testRequest()}
+	if _, err := app.WriteSheets(req, WriteOptions{Logo: testLogo(t)}, false); err != nil {
+		t.Fatal(err)
+	}
+	data, _ := os.ReadFile(filepath.Join(app.dataDir, "Zettel", "2027", "2027-03 Erika Muster.pdf"))
+	if !bytes.Contains(data, []byte("/Subtype /Image")) {
+		t.Error("logo missing in PDF")
+	}
+	for _, bad := range []string{"data:image/jpeg;base64,AAAA", logoPrefix + "%%", logoPrefix + "AAAA"} {
+		if _, err := app.WriteSheets(req, WriteOptions{Logo: bad}, true); err == nil {
+			t.Errorf("accepted logo %q", bad)
+		}
 	}
 }
 

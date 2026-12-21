@@ -11,7 +11,7 @@ Die Daten bleiben auf dem Rechner. Es gibt kein Konto und keinen Server.
 - **Abweichungen eintragen**: Beginn, Ende und Bemerkung pro Tag korrigieren, zusätzliche Tage hinzufügen.
 - **Krank, Urlaub, Feiertag**: per Ziehen über mehrere Tage, mit Shift-/Strg-Klick oder im Tagesdialog. Diese Tage werden mit der geplanten Zeit als bezahlt gerechnet, aber nicht als gearbeitet.
 - **Übersichten**: gearbeitete und bezahlte Stunden pro Monat und Jahr, mit Stundenlohn auch Lohn und Minijob-Grenze.
-- **Stundenzettel als PDF** mit Unterschriftsfeldern. Optional zusätzlich als Excel-Datei aus einer eigenen Vorlage.
+- **Stundenzettel als PDF** mit Unterschriftsfeldern, Heftrand für die Lochung und auf Wunsch dem eigenen Logo (Einstellungen → Firma). Optional zusätzlich als Excel-Datei aus einer eigenen Vorlage.
 
 ## Ablauf, der rechtlich trägt
 
@@ -75,6 +75,7 @@ Mit `STUNDENZETTEL_DIR=/pfad` nutzt das Programm einen anderen Datenordner.
 | `main.go`, `app.go` | Fenster und Funktionen für die Oberfläche |
 | `store.go` | SQLite-Speicher mit Änderungsprotokoll |
 | `sheet.go`, `pdf.go` | Zettel-Inhalt und PDF |
+| `fonts/` | Schrift der PDFs: IBM Plex Sans, [SIL Open Font License](fonts/OFL.txt) |
 | `excel.go` | Füllen einer eigenen Excel-Vorlage |
 | `update.go`, `update_key.go` | Update-Prüfung und signierte Selbstaktualisierung |
 | `cmd/updatesign` | Schlüssel erzeugen und Releases signieren |

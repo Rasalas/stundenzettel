@@ -3,6 +3,7 @@ export namespace main {
 	export class Entry {
 	    start: string;
 	    end: string;
+	    breakMinutes?: number;
 	    code: string;
 	    note: string;
 	    changedAt?: string;
@@ -15,6 +16,7 @@ export namespace main {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.start = source["start"];
 	        this.end = source["end"];
+	        this.breakMinutes = source["breakMinutes"];
 	        this.code = source["code"];
 	        this.note = source["note"];
 	        this.changedAt = source["changedAt"];
@@ -58,6 +60,7 @@ export namespace main {
 	    day: number;
 	    start?: number;
 	    end?: number;
+	    breakMinutes?: number;
 	    code: string;
 	    note: string;
 	
@@ -70,6 +73,7 @@ export namespace main {
 	        this.day = source["day"];
 	        this.start = source["start"];
 	        this.end = source["end"];
+	        this.breakMinutes = source["breakMinutes"];
 	        this.code = source["code"];
 	        this.note = source["note"];
 	    }
@@ -205,6 +209,7 @@ export namespace main {
 	}
 	export class WriteOptions {
 	    outputDir: string;
+	    logo: string;
 	    templatePath: string;
 	    templateMap?: TemplateMap;
 	
@@ -215,6 +220,7 @@ export namespace main {
 	    constructor(source: any = {}) {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.outputDir = source["outputDir"];
+	        this.logo = source["logo"];
 	        this.templatePath = source["templatePath"];
 	        this.templateMap = this.convertValues(source["templateMap"], TemplateMap);
 	    }

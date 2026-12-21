@@ -12,7 +12,7 @@ import (
 func testState() State {
 	wage := 15.0
 	return State{
-		Version: 2, Company: "Beispiel GmbH", UpdateCheck: true,
+		Version: 2, Company: "Beispiel GmbH", Logo: "data:image/png;base64,AAAA", UpdateCheck: true,
 		People: []Person{
 			{ID: "a", Name: "Erika Muster", PersNr: "7", Periods: []Period{
 				{From: "0000-01", Mode: "monat", MonthHours: 37, Step: 30, Wage: &wage, Days: map[string]DayTime{"1": {Start: "09:00"}, "6": {Start: "08:00"}}},
@@ -48,7 +48,7 @@ func TestStoreRoundtrip(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got.Company != "Beispiel GmbH" || !got.UpdateCheck || len(got.People) != 2 || got.People[0].Name != "Erika Muster" {
+	if got.Company != "Beispiel GmbH" || got.Logo != "data:image/png;base64,AAAA" || !got.UpdateCheck || len(got.People) != 2 || got.People[0].Name != "Erika Muster" {
 		t.Fatalf("meta/people: %+v", got)
 	}
 	a := got.People[0]
