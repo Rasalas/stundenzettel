@@ -61,6 +61,7 @@ export namespace main {
 	    start?: number;
 	    end?: number;
 	    breakMinutes?: number;
+	    creditMinutes?: number;
 	    code: string;
 	    note: string;
 	
@@ -74,6 +75,7 @@ export namespace main {
 	        this.start = source["start"];
 	        this.end = source["end"];
 	        this.breakMinutes = source["breakMinutes"];
+	        this.creditMinutes = source["creditMinutes"];
 	        this.code = source["code"];
 	        this.note = source["note"];
 	    }

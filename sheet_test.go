@@ -171,3 +171,25 @@ func TestSheetRowsDeductExplicitBreak(t *testing.T) {
 		t.Fatal("accepted pause without times")
 	}
 }
+
+func TestSheetRowsCreditIsNotWorked(t *testing.T) {
+	req := SheetRequest{Year: 2027, Month: 1, Days: []SheetDay{
+		{Day: 4, Start: ptr(480), End: ptr(600)},
+		{Day: 5, Code: "U", CreditMinutes: 120},
+		{Day: 6, Start: ptr(480), End: ptr(540), Code: "SU", CreditMinutes: 60},
+	}}
+	rows, total, err := sheetRows(req)
+	if err != nil || total != 180 {
+		t.Fatalf("total = %d, err = %v", total, err)
+	}
+	if rows[4].Duration != "" || rows[4].Credit != "(2:00)" || rows[5].Duration != "1:00" || rows[5].Credit != "(1:00)" {
+		t.Errorf("%+v %+v", rows[4], rows[5])
+	}
+	if _, err := BuildPDF(req, nil); err != nil {
+		t.Error(err)
+	}
+	req.Days[1].CreditMinutes = -1
+	if _, _, err := sheetRows(req); err == nil {
+		t.Error("accepted negative credit")
+	}
+}

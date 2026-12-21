@@ -15,12 +15,14 @@ var codeNames = map[string]string{
 }
 
 type SheetDay struct {
-	Day          int    `json:"day"`
-	Start        *int   `json:"start"` // Minuten seit Mitternacht, nil = keine Zeit
-	End          *int   `json:"end"`
-	BreakMinutes int    `json:"breakMinutes,omitempty"`
-	Code         string `json:"code"`
-	Note         string `json:"note"`
+	Day          int  `json:"day"`
+	Start        *int `json:"start"` // Minuten seit Mitternacht, nil = keine Zeit
+	End          *int `json:"end"`
+	BreakMinutes int  `json:"breakMinutes,omitempty"`
+	// Bezahlt, aber nicht gearbeitet (Krank, Urlaub, Feiertag); zählt nie als Arbeitszeit.
+	CreditMinutes int    `json:"creditMinutes,omitempty"`
+	Code          string `json:"code"`
+	Note          string `json:"note"`
 }
 
 type SheetRequest struct {
@@ -34,8 +36,8 @@ type SheetRequest struct {
 
 // sheetRow ist eine Zeile des Zettels, fertig formatiert; leer für Tage nach Monatsende.
 type sheetRow struct {
-	Label, Start, End, Duration, Break, Code, Note string
-	Weekend                                        bool
+	Label, Start, End, Duration, Break, Credit, Code, Note string
+	Weekend                                                bool
 }
 
 func clock(min int) string { return fmt.Sprintf("%d:%02d", min/60, min%60) }
@@ -66,6 +68,9 @@ func sheetRows(s SheetRequest) ([31]sheetRow, int, error) {
 		if d.BreakMinutes < 0 || (d.BreakMinutes > 0 && (d.Start == nil || d.BreakMinutes >= *d.End-*d.Start)) {
 			return rows, 0, fmt.Errorf("Tag %d: Pause muss kürzer als die Zeit zwischen Beginn und Ende sein", d.Day)
 		}
+		if d.CreditMinutes < 0 || d.CreditMinutes >= 24*60 {
+			return rows, 0, fmt.Errorf("Tag %d: bezahlte Zeit ungültig", d.Day)
+		}
 		r := &rows[d.Day-1]
 		if d.Start != nil {
 			worked := *d.End - *d.Start - d.BreakMinutes
@@ -73,6 +78,9 @@ func sheetRows(s SheetRequest) ([31]sheetRow, int, error) {
 			total += worked
 		}
 		r.Code, r.Note = d.Code, d.Note
+		if d.CreditMinutes > 0 {
+			r.Credit = "(" + clock(d.CreditMinutes) + ")"
+		}
 		if d.BreakMinutes > 0 {
 			r.Break = fmt.Sprintf("%d Min.", d.BreakMinutes)
 		}

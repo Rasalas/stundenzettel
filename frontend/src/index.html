@@ -478,7 +478,7 @@ legend { font-size: 13px; color: var(--muted); margin-bottom: 6px; padding: 0; }
     <ol>
       <li>Vor Monatsbeginn Zettel speichern, ausdrucken, austeilen.</li>
       <li>Abweichungen spätestens nach 7 Tagen eintragen: hier beim Tag oder auf dem Zettel.</li>
-      <li>Am Monatsende Zettel neu speichern, beide unterschreiben. Bezahlt wird die tatsächliche Summe.</li>
+      <li>Am Monatsende Zettel neu speichern, beide unterschreiben. Bezahlt werden die gearbeiteten Stunden plus Krank, Urlaub und Feiertag.</li>
       <li>Zettel 2 Jahre aufbewahren.</li>
     </ol>
   </div>
@@ -1153,7 +1153,8 @@ async function saveSheets(list, months, label, button) {
       const v = view(p, sel.year, m);
       if (v.error) return toast(`Nicht gespeichert. ${p.name}, ${MONTHS[m - 1]}: ${v.warnings[0]}`, { error: true });
       const days = v.rows.filter((r) => r.actual || r.code || r.note).map((r) => ({
-        day: r.day, start: r.actual ? r.actual.start : null, end: r.actual ? r.actual.end : null, breakMinutes: r.breakMinutes, code: r.code, note: r.note,
+        day: r.day, start: r.actual ? r.actual.start : null, end: r.actual ? r.actual.end : null, breakMinutes: r.breakMinutes,
+        creditMinutes: r.paidMinutes - (r.actual ? r.actual.minutes : 0), code: r.code, note: r.note,
       }));
       if (days.length) requests.push({ company: settings.company, name: p.name, persNr: p.persNr, year: sel.year, month: m, days });
     }
