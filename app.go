@@ -135,6 +135,7 @@ func (a *App) DefaultOutputDir() string { return filepath.Join(a.dataDir, "Zette
 // WriteOptions kommen aus den Einstellungen der Oberfläche.
 type WriteOptions struct {
 	OutputDir    string       `json:"outputDir"`    // "" = Standardordner
+	Logo         string       `json:"logo"`         // PNG als data-URL, "" = keins
 	TemplatePath string       `json:"templatePath"` // "" = nur PDF
 	TemplateMap  *TemplateMap `json:"templateMap"`  // nil = DATEV-Aufbau
 }
@@ -154,7 +155,13 @@ func (a *App) WriteSheets(sheets []SheetRequest, opts WriteOptions, overwrite bo
 	if outputDir == "" {
 		outputDir = a.DefaultOutputDir()
 	}
-	builders := map[string]func(SheetRequest) ([]byte, error){".pdf": BuildPDF}
+	logo, err := decodeLogo(opts.Logo)
+	if err != nil {
+		return res, err
+	}
+	builders := map[string]func(SheetRequest) ([]byte, error){
+		".pdf": func(s SheetRequest) ([]byte, error) { return BuildPDF(s, logo) },
+	}
 	if opts.TemplatePath != "" {
 		tmpl, err := os.ReadFile(opts.TemplatePath)
 		if err != nil {

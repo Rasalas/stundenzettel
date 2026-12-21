@@ -197,6 +197,8 @@ tr:hover .row-action, .row-action:focus-visible { opacity: 1; }
 /* Einstellungen */
 .setting { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; justify-content: space-between; padding: 12px 0; border-bottom: 1px solid var(--line); }
 .setting .path { font-family: "Cascadia Mono", Consolas, ui-monospace, monospace; font-size: 13px; word-break: break-all; }
+/* Weiß wie das Papier, auch im dunklen Design */
+.logo-preview { display: block; max-width: 200px; max-height: 76px; padding: 8px; background: #fff; border: 1px solid var(--line); border-radius: var(--radius); }
 
 .notice { display: flex; gap: 8px; align-items: flex-start; background: var(--warn-soft); border-radius: var(--radius); padding: 8px 12px; margin-bottom: 12px; font-size: 14px; }
 .notice svg { color: var(--warn); margin-top: 2px; }
@@ -516,7 +518,7 @@ function fromLabel(from) {
 }
 
 let api = null;
-const DEFAULT_SETTINGS = { version: 2, company: "", outputDir: "", templatePath: "", templateMap: null, updateCheck: true, people: [], entries: {} };
+const DEFAULT_SETTINGS = { version: 2, company: "", logo: "", outputDir: "", templatePath: "", templateMap: null, updateCheck: true, people: [], entries: {} };
 let settings = structuredClone(DEFAULT_SETTINGS);
 let appVersion = "dev";
 const today = new Date();
@@ -824,6 +826,14 @@ function pageEinstellungen() {
         </div>
         <button type="submit" class="primary">Speichern</button>
       </form>
+      <div class="setting">
+        <div>${settings.logo ? `<img class="logo-preview" src="${esc(settings.logo)}" alt="Logo, wie es auf den Zetteln erscheint">`
+          : `<div>Kein Logo</div><div class="muted small">Optional: Ein Logo (PNG, JPG oder SVG) erscheint oben rechts auf jedem PDF.</div>`}</div>
+        <div class="actions">
+          ${settings.logo ? '<button class="link" type="button" data-action="reset-logo">Entfernen</button>' : ""}
+          <button type="button" data-action="choose-logo">${settings.logo ? "Anderes wählen" : "Logo wählen"}</button>
+        </div>
+      </div>
     </section>
     <section aria-labelledby="h-ort">
       <div class="section-head"><h2 id="h-ort">Speicherort für Zettel</h2></div>
@@ -997,6 +1007,8 @@ $("#page").addEventListener("click", async (e) => {
     "choose-folder": chooseFolder,
     "open-folder": () => openFolder(settings.outputDir || defaultOutputDir),
     "reset-folder": async () => { if (await persist(() => { settings.outputDir = ""; })) render(); },
+    "choose-logo": chooseLogo,
+    "reset-logo": async () => { if (await persist(() => { settings.logo = ""; })) { render(); toast("Logo entfernt."); } },
     "check-update": () => checkUpdate({ quiet: false }),
     "choose-template": chooseTemplate,
     "reset-template": async () => { if (await persist(() => { settings.templatePath = ""; settings.templateMap = null; })) { render(); toast("Nur noch PDF."); } },
@@ -1031,6 +1043,48 @@ $("#page").addEventListener("submit", async (e) => {
   const company = e.target.elements.company.value.trim();
   if (await persist(() => { settings.company = company; })) toast("Firma gespeichert.");
 });
+function chooseLogo() {
+  const input = document.createElement("input");
+  input.type = "file";
+  input.accept = "image/png,image/jpeg,image/svg+xml,image/webp";
+  input.addEventListener("change", async () => {
+    if (!input.files[0]) return;
+    let logo;
+    try { logo = await logoToPng(input.files[0]); }
+    catch (e) { return toast(e.message, { error: true }); }
+    if (await persist(() => { settings.logo = logo; })) { render(); toast("Logo gespeichert. Es erscheint auf neu gespeicherten Zetteln."); }
+  });
+  input.click();
+}
+// Das PDF kann nur einfache PNGs: umwandeln, auf Druckgröße bringen, durchsichtigen Rand abschneiden.
+async function logoToPng(file) {
+  const MAX = 1000;
+  const url = URL.createObjectURL(file);
+  try {
+    const img = new Image();
+    img.src = url;
+    try { await img.decode(); } catch { throw new Error("Die Datei lässt sich nicht als Bild öffnen."); }
+    const fit = MAX / Math.max(img.naturalWidth, img.naturalHeight);
+    const scale = file.type === "image/svg+xml" ? fit : Math.min(1, fit);
+    const canvas = document.createElement("canvas");
+    const w = canvas.width = Math.max(1, Math.round(img.naturalWidth * scale));
+    const h = canvas.height = Math.max(1, Math.round(img.naturalHeight * scale));
+    const ctx = canvas.getContext("2d", { willReadFrequently: true });
+    ctx.imageSmoothingQuality = "high";
+    ctx.drawImage(img, 0, 0, w, h);
+    const px = ctx.getImageData(0, 0, w, h).data;
+    let x0 = w, y0 = h, x1 = -1, y1 = -1;
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      if (px[(y * w + x) * 4 + 3] < 8) continue;
+      x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y);
+    }
+    if (x1 < 0) throw new Error("Das Bild ist leer.");
+    const out = document.createElement("canvas");
+    out.width = x1 - x0 + 1; out.height = y1 - y0 + 1;
+    out.getContext("2d").drawImage(canvas, -x0, -y0);
+    return out.toDataURL("image/png");
+  } finally { URL.revokeObjectURL(url); }
+}
 async function chooseTemplate() {
   try {
     const choice = await api.ChooseTemplate();
@@ -1107,7 +1161,7 @@ async function saveSheets(list, months, label, button) {
   if (!requests.length) return toast("In diesem Zeitraum gibt es keine Arbeitstage.", { error: true });
   button.disabled = true;
   try {
-    const opts = { outputDir: settings.outputDir, templatePath: settings.templatePath, templateMap: settings.templateMap };
+    const opts = { logo: settings.logo, outputDir: settings.outputDir, templatePath: settings.templatePath, templateMap: settings.templateMap };
     let res = await api.WriteSheets(requests, opts, false);
     if (res.existing.length) {
       const n = res.existing.length;

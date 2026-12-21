@@ -18,6 +18,7 @@ import (
 type State struct {
 	Version      int                                    `json:"version"`
 	Company      string                                 `json:"company"`
+	Logo         string                                 `json:"logo"` // PNG als data-URL, "" = keins
 	OutputDir    string                                 `json:"outputDir"`
 	TemplatePath string                                 `json:"templatePath"`
 	TemplateMap  *TemplateMap                           `json:"templateMap"`
@@ -145,6 +146,8 @@ func (s *Store) Load() (State, error) {
 		switch k {
 		case "company":
 			st.Company = v
+		case "logo":
+			st.Logo = v
 		case "outputDir":
 			st.OutputDir = v
 		case "templatePath":
@@ -288,7 +291,7 @@ func (s *Store) Save(st State) (err error) {
 		b, _ := json.Marshal(st.TemplateMap)
 		templateMap = string(b)
 	}
-	for k, v := range map[string]string{"company": st.Company, "outputDir": st.OutputDir, "templatePath": st.TemplatePath, "templateMap": templateMap, "updateCheck": updateCheck} {
+	for k, v := range map[string]string{"company": st.Company, "logo": st.Logo, "outputDir": st.OutputDir, "templatePath": st.TemplatePath, "templateMap": templateMap, "updateCheck": updateCheck} {
 		if _, err = tx.Exec(`INSERT INTO meta(key, value) VALUES(?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value`, k, v); err != nil {
 			return err
 		}
