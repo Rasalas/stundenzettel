@@ -259,10 +259,11 @@ func BuildPDF(s SheetRequest, logo []byte) ([]byte, error) {
 	if credit == 0 {
 		sum(y+1, 7, "B", 11, "Summe", total)
 	} else {
-		sum(y+0.8, 5, "", 9, "Gearbeitet", total)
-		sum(y+5.6, 6, "B", 11, "Bezahlt", total+credit)
+		// Der Zettel weist Arbeitszeit nach; die bezahlte Zeit ist nur Zusatzinfo.
+		sum(y+0.8, 6, "B", 11, "Gearbeitet", total)
 		p.font("", 8, inkMuted)
-		p.text(pageLeft+pad+18, y+5.8, 60, 6, "mit Krank, Urlaub, Feiertag (in Klammern)", "L")
+		p.text(pageLeft+pad, y+6.6, 80, 4, "Bezahlt, mit Krank, Urlaub, Feiertag (in Klammern)", "L")
+		p.text(sumRight-pad-30, y+6.6, 30, 4, clock(total+credit), "R")
 	}
 
 	// Der Fuß steht in jedem Monat an derselben Stelle.
